@@ -1,6 +1,8 @@
+import { ObjectId } from 'mongodb';
 import {
   getAuthenticatedUser,
   invalidateOtherSessions,
+  invalidateSessionById,
   listUserSessions,
 } from '../_lib/auth.js';
 import { enforceSameOrigin } from '../_lib/security.js';
@@ -19,6 +21,19 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const sessions = await listUserSessions(req, user.id);
       return res.status(200).json({ sessions });
+    }
+
+    const sessionId = req.query?.id ?? req.body?.id;
+    if (sessionId !== undefined && sessionId !== null && sessionId !== '') {
+      if (!ObjectId.isValid(sessionId)) {
+        return res.status(400).json({ error: 'Identificador de sesión inválido.' });
+      }
+      const result = await invalidateSessionById(req, user.id, sessionId);
+      if (!result.found) return res.status(404).json({ error: 'Sesión no encontrada.' });
+      if (result.current) {
+        return res.status(400).json({ error: 'No puedes cerrar la sesión actual desde aquí.' });
+      }
+      return res.status(200).json({ revoked: 1 });
     }
 
     const revoked = await invalidateOtherSessions(req, user.id);

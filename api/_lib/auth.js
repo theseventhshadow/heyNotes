@@ -92,6 +92,20 @@ export async function invalidateOtherSessions(req, userId) {
   return result.deletedCount;
 }
 
+export async function invalidateSessionById(req, userId, sessionId) {
+  const db = await getDb();
+  const currentHash = hashToken(getSessionToken(req) || '');
+  const session = await db.collection('sessions').findOne({
+    _id: new ObjectId(sessionId),
+    userId: new ObjectId(userId),
+  });
+  if (!session) return { found: false, current: false };
+  if (session.tokenHash === currentHash) return { found: true, current: true };
+
+  await db.collection('sessions').deleteOne({ _id: session._id });
+  return { found: true, current: false };
+}
+
 export async function invalidateUserSessions(userId) {
   const db = await getDb();
   await db.collection('sessions').deleteMany({ userId: new ObjectId(userId) });

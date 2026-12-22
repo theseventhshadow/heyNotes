@@ -27,6 +27,7 @@ export function ProfileView() {
   const themeStatus = createElement('p', { className: 'profile-status', role: 'status', 'aria-live': 'polite' });
   const sessionsPanel = createElement('div', { className: 'profile-panel card profile-panel--wide' });
   const sessionsInfo = createElement('p', { className: 'profile-form__intro' }, 'Comprobando sesiones activas…');
+  const sessionsList = createElement('ul', { className: 'sessions-list' });
   const sessionsStatus = createElement('p', { className: 'profile-status', role: 'status', 'aria-live': 'polite' });
   const revokeButton = createElement(
     'button',
@@ -84,9 +85,14 @@ export function ProfileView() {
     createElement('p', { className: 'eyebrow' }, 'Sesiones'),
     createElement('h2', {}, 'Dispositivos conectados'),
     sessionsInfo,
+    sessionsList,
     revokeButton,
     sessionsStatus,
   );
+
+  function formatSessionDate(value) {
+    return new Date(value).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+  }
 
   async function refreshSessions() {
     try {
@@ -96,6 +102,41 @@ export function ProfileView() {
         ? 'Solo tienes esta sesión activa.'
         : `Tienes ${sessions.length} sesiones activas (${others} en otros dispositivos).`;
       revokeButton.disabled = others === 0;
+
+      sessionsList.replaceChildren();
+      sessions.forEach((session) => {
+        const item = createElement('li', { className: 'sessions-list__item' });
+        const details = createElement('div', { className: 'sessions-list__details' },
+          createElement('strong', {}, session.current ? 'Esta sesión' : 'Sesión en otro dispositivo'),
+          createElement('span', {}, `Iniciada: ${formatSessionDate(session.createdAt)} · Expira: ${formatSessionDate(session.expiresAt)}`),
+        );
+        item.append(details);
+
+        if (session.current) {
+          item.append(createElement('span', { className: 'sessions-list__badge' }, 'Actual'));
+        } else {
+          const closeButton = createElement('button', {
+            type: 'button', className: 'sessions-list__close',
+          }, 'Cerrar sesión');
+          closeButton.addEventListener('click', async () => {
+            closeButton.disabled = true;
+            closeButton.textContent = 'Cerrando…';
+            sessionsStatus.textContent = '';
+            try {
+              await authService.revokeSession(session.id);
+              sessionsStatus.className = 'profile-status profile-status--success';
+              sessionsStatus.textContent = 'Sesión cerrada.';
+            } catch (error) {
+              sessionsStatus.className = 'profile-status';
+              sessionsStatus.textContent = error.message;
+            }
+            await refreshSessions();
+          });
+          item.append(closeButton);
+        }
+
+        sessionsList.append(item);
+      });
     } catch (error) {
       sessionsInfo.textContent = error.message || 'No se pudieron cargar las sesiones.';
     }

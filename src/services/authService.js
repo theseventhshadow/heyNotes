@@ -102,6 +102,11 @@ export const authService = {
     return data.revoked;
   },
 
+  async revokeSession(id) {
+    const data = await request(`/api/auth/sessions?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    return data.revoked;
+  },
+
   async unlockEncryption(password) {
     if (currentUser?.encryptedDataKey) {
       await cryptoService.unlockEncryption(password, currentUser);

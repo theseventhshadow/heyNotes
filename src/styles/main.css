@@ -712,6 +712,64 @@ button:hover {
   box-shadow: var(--shadow-sm);
 }
 
+.sessions-list {
+  list-style: none;
+  margin: var(--spacing-md) 0;
+  padding: 0;
+  display: grid;
+  gap: var(--spacing-sm);
+}
+
+.sessions-list__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-md);
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.sessions-list__item:last-child {
+  border-bottom: 0;
+}
+
+.sessions-list__details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+
+.sessions-list__details span {
+  color: var(--text-secondary);
+}
+
+.sessions-list__badge {
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 0.2rem 0.5rem;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+}
+
+.sessions-list__close {
+  flex-shrink: 0;
+  border: 1px solid var(--danger-color);
+  color: var(--danger-color);
+  background: transparent;
+  font-size: 0.8rem;
+}
+
+.sessions-list__close:hover {
+  color: white;
+  background: var(--danger-color);
+}
+
+.sessions-list__close:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 @media (max-width: 720px) {
   .navbar__actions {
     gap: 0.7rem;
