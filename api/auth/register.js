@@ -31,7 +31,8 @@ export default async function handler(req, res) {
     )
       return;
 
-    const { username, password, encryptionSalt, encryptedDataKey } = req.body || {};
+    const { username, password, confirmPassword, encryptionSalt, encryptedDataKey } =
+      req.body || {};
     const normalizedUsername = normalizeUsername(username);
     if (!isValidUsername(normalizedUsername) || !isValidPassword(password)) {
       return sendError(
@@ -39,6 +40,9 @@ export default async function handler(req, res) {
         400,
         `Usuario de ${LIMITS.usernameMin}-${LIMITS.usernameMax} caracteres (letras, números, . _ -) y una contraseña de entre ${LIMITS.passwordMin} y ${LIMITS.passwordMax} caracteres son obligatorios.`,
       );
+    }
+    if (confirmPassword !== undefined && confirmPassword !== password) {
+      return sendError(res, 400, 'Las contraseñas no coinciden.');
     }
     if (!isValidEncryptionMetadata({ encryptionSalt, encryptedDataKey })) {
       return sendError(res, 400, 'Faltan o no son válidos los datos de cifrado.');

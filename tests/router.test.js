@@ -188,3 +188,55 @@ test('Router delega URLs externas y navigate usa router activo', (t) => {
   navigate('https://example.org/docs');
   assert.equal(fakeWindow.assignedUrl, 'https://example.org/docs');
 });
+
+test('Router soporta rutas dinámicas con params y guardas', (t) => {
+  const fakeWindow = installDomGlobals(t, 'https://heynotes.test/notes/nota%2042');
+  const outlet = createFakeElement();
+  const calls = [];
+  let loggedIn = true;
+
+  const router = new Router({
+    outlet,
+    routes: {
+      '/': () => 'home',
+      '/notes/:id': ({ path, params }) => {
+        calls.push({ path, params });
+        return `note:${params.id}`;
+      },
+    },
+    guards: {
+      '/notes/:id': ({ params }) => (loggedIn && params.id ? null : '/'),
+    },
+    onRender: ({ path, params }) => calls.push({ rendered: path, params }),
+  });
+
+  router.init();
+  assert.deepEqual(outlet.children, ['note:nota 42']);
+  assert.deepEqual(calls[0], { path: '/notes/nota%2042', params: { id: 'nota 42' } });
+  assert.deepEqual(calls[1], { rendered: '/notes/nota%2042', params: { id: 'nota 42' } });
+
+  loggedIn = false;
+  router.navigate('/notes/abc');
+  assert.equal(fakeWindow.location.pathname, '/');
+  assert.deepEqual(outlet.children, ['home']);
+});
+
+test('Router detiene bucles de redirección en guardas', (t) => {
+  installDomGlobals(t, 'https://heynotes.test/a');
+  const outlet = createFakeElement();
+
+  const router = new Router({
+    outlet,
+    routes: {
+      '/a': () => 'a',
+      '/b': () => 'b',
+    },
+    guards: {
+      '/a': () => '/b',
+      '/b': () => '/a',
+    },
+  });
+
+  router.render();
+  assert.deepEqual(outlet.children, ['b']);
+});

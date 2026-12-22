@@ -1,6 +1,7 @@
 import { createElement } from '../utils/dom.js';
 import { authService } from '../services/authService.js';
 import { navigate } from '../router/router.js';
+import { evaluatePasswordStrength } from '../utils/passwordStrength.js';
 
 export function HomeView() {
   const currentUser = authService.getCurrentUser();
@@ -32,11 +33,27 @@ function createAuthHome() {
     role: 'status',
     'aria-live': 'polite',
   });
+  let submitting = false;
 
   function renderForm() {
     const isLogin = mode === 'login';
+    const passwordInput = createElement('input', {
+      name: 'password',
+      type: 'password',
+      autocomplete: isLogin ? 'current-password' : 'new-password',
+      required: 'true',
+      minlength: '8',
+      maxlength: '72',
+      placeholder: '••••••••',
+      ...(isLogin ? {} : { 'aria-describedby': 'register-password-strength' }),
+    });
+    const submitButton = createElement(
+      'button',
+      { type: 'submit', className: 'auth-submit' },
+      isLogin ? 'Entrar a mis notas' : 'Crear mi cuenta',
+    );
 
-    form.replaceChildren(
+    const fields = [
       createElement('p', { className: 'eyebrow' }, 'Tu escritorio personal'),
       createElement('h1', {}, isLogin ? 'Qué bueno verte.' : 'Empieza tu colección.'),
       createElement(
@@ -60,32 +77,73 @@ function createAuthHome() {
           placeholder: 'Ej. ana.garcia',
         }),
       ),
-      createElement(
-        'label',
-        { className: 'form-field' },
-        'Contraseña',
-        createElement('input', {
-          name: 'password',
-          type: 'password',
-          autocomplete: isLogin ? 'current-password' : 'new-password',
-          required: 'true',
-          minlength: '8',
-          placeholder: '••••••••',
-        }),
-      ),
-      createElement(
-        'button',
-        { type: 'submit', className: 'auth-submit' },
-        isLogin ? 'Entrar a mis notas' : 'Crear mi cuenta',
-      ),
-      status,
-    );
+      createElement('label', { className: 'form-field' }, 'Contraseña', passwordInput),
+    ];
+
+    if (!isLogin) {
+      const strengthMeter = createElement('progress', {
+        className: 'password-strength__meter',
+        max: '4',
+        value: '0',
+        'aria-label': 'Fuerza de la contraseña',
+      });
+      const strengthLabel = createElement(
+        'span',
+        {
+          id: 'register-password-strength',
+          className: 'password-strength__label',
+          'aria-live': 'polite',
+        },
+        'Mínimo 8 caracteres.',
+      );
+      const strengthWrapper = createElement(
+        'div',
+        { className: 'password-strength password-strength--empty' },
+        strengthMeter,
+        strengthLabel,
+      );
+      const confirmInput = createElement('input', {
+        name: 'confirmPassword',
+        type: 'password',
+        autocomplete: 'new-password',
+        required: 'true',
+        minlength: '8',
+        maxlength: '72',
+        placeholder: 'Repite tu contraseña',
+      });
+
+      const syncConfirmValidity = () => {
+        if (confirmInput.value && confirmInput.value !== passwordInput.value) {
+          confirmInput.setCustomValidity('Las contraseñas no coinciden.');
+        } else {
+          confirmInput.setCustomValidity('');
+        }
+      };
+
+      passwordInput.addEventListener('input', () => {
+        const result = evaluatePasswordStrength(passwordInput.value);
+        strengthMeter.value = String(result.score);
+        strengthWrapper.className = `password-strength password-strength--${result.level}`;
+        strengthLabel.textContent = result.feedback;
+        syncConfirmValidity();
+      });
+      confirmInput.addEventListener('input', syncConfirmValidity);
+
+      fields.push(
+        strengthWrapper,
+        createElement('label', { className: 'form-field' }, 'Confirmar contraseña', confirmInput),
+      );
+    }
+
+    fields.push(submitButton, status);
+    form.replaceChildren(...fields);
     modeButton.textContent = isLogin
       ? '¿Todavía no tienes cuenta? Regístrate'
       : 'Ya tengo una cuenta';
   }
 
   modeButton.addEventListener('click', () => {
+    if (submitting) return;
     mode = mode === 'login' ? 'register' : 'login';
     status.textContent = '';
     renderForm();
@@ -93,8 +151,24 @@ function createAuthHome() {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (submitting) return;
+
     const formData = new FormData(form);
     const credentials = Object.fromEntries(formData.entries());
+    status.textContent = '';
+
+    if (mode === 'register' && credentials.password !== credentials.confirmPassword) {
+      status.textContent = 'Las contraseñas no coinciden.';
+      form.elements.confirmPassword?.focus();
+      return;
+    }
+
+    const submitButton = form.querySelector('.auth-submit');
+    submitting = true;
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = mode === 'login' ? 'Entrando…' : 'Creando cuenta…';
+    }
 
     try {
       if (mode === 'login') {
@@ -105,6 +179,12 @@ function createAuthHome() {
       navigate('/notes', { replace: true });
     } catch (error) {
       status.textContent = error.message;
+    } finally {
+      submitting = false;
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = mode === 'login' ? 'Entrar a mis notas' : 'Crear mi cuenta';
+      }
     }
   });
 

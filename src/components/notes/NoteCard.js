@@ -38,6 +38,7 @@ export function NoteCard(note, { onSelect, selected = false } = {}) {
     {
       type: 'button',
       className: `note-card note-card--${color}${selected ? ' note-card--selected' : ''}`,
+      'aria-pressed': String(Boolean(selected)),
       onClick: () => onSelect?.(note),
     },
     ...children,

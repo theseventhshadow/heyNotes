@@ -67,7 +67,7 @@ function createUnlockView() {
   return section;
 }
 
-export function NotesView() {
+export function NotesView({ params = {} } = {}) {
   if (!authService.getCurrentUser()) {
     return createElement(
       'section',
@@ -91,6 +91,7 @@ export function NotesView() {
   let autosaveTimer = null;
   let sortMode = 'recent';
   let confirmHandler = null;
+  let lastDialogTrigger = null;
   const activeCardCache = new Map();
   const trashCardCache = new Map();
 
@@ -148,10 +149,12 @@ export function NotesView() {
     className: 'note-title-input',
     type: 'text',
     placeholder: 'Título de la nota',
+    'aria-label': 'Título de la nota',
   });
   const contentInput = createElement('textarea', {
     className: 'note-content-input',
     placeholder: 'Escribe aquí tus ideas...',
+    'aria-label': 'Contenido de la nota',
     rows: '14',
   });
   const tagsInput = createElement('input', {
@@ -195,10 +198,11 @@ export function NotesView() {
   });
   const confirmDialog = createElement('dialog', {
     className: 'confirm-dialog',
-    'aria-label': 'Confirmar acción',
+    'aria-labelledby': 'confirm-dialog-title',
+    'aria-describedby': 'confirm-dialog-message',
   });
-  const confirmTitle = createElement('h2', {});
-  const confirmMessage = createElement('p', {});
+  const confirmTitle = createElement('h2', { id: 'confirm-dialog-title' });
+  const confirmMessage = createElement('p', { id: 'confirm-dialog-message' });
   const cancelDeleteButton = createElement(
     'button',
     {
@@ -468,7 +472,7 @@ export function NotesView() {
           renderList();
         }
       };
-      confirmDialog.showModal();
+      openConfirmDialog(purgeButton);
     });
 
     card.append(
@@ -585,9 +589,39 @@ export function NotesView() {
     );
   }
 
+  function openConfirmDialog(trigger) {
+    lastDialogTrigger = trigger || document.activeElement;
+    confirmDialog.showModal();
+    cancelDeleteButton.focus();
+  }
+
+  confirmDialog.addEventListener('close', () => {
+    const trigger = lastDialogTrigger;
+    lastDialogTrigger = null;
+    if (trigger && document.body.contains(trigger)) {
+      trigger.focus();
+    }
+  });
+
   // List events
   newButton.addEventListener('click', () => startNewNote());
   searchInput.addEventListener('input', () => renderList());
+  cardsContainer.addEventListener('keydown', (event) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    const cards = Array.from(cardsContainer.querySelectorAll('button.note-card'));
+    if (cards.length === 0) return;
+
+    const currentIndex = cards.indexOf(document.activeElement);
+    if (currentIndex === -1) return;
+
+    event.preventDefault();
+    let nextIndex = currentIndex;
+    if (event.key === 'ArrowDown') nextIndex = (currentIndex + 1) % cards.length;
+    else if (event.key === 'ArrowUp') nextIndex = (currentIndex - 1 + cards.length) % cards.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = cards.length - 1;
+    cards[nextIndex].focus();
+  });
   sortSelect.addEventListener('change', () => {
     sortMode = sortSelect.value;
     renderList();
@@ -653,7 +687,7 @@ export function NotesView() {
         renderList();
       }
     };
-    confirmDialog.showModal();
+    openConfirmDialog(deleteButton);
   });
   cancelDeleteButton.addEventListener('click', () => confirmDialog.close());
   confirmDeleteButton.addEventListener('click', async () => {
@@ -675,6 +709,13 @@ export function NotesView() {
   (async () => {
     try {
       notes = await notesService.getAll();
+      if (params.id) {
+        const match = notes.find((note) => note.id === params.id);
+        if (match) {
+          selectedNote = match;
+          fillEditor(match);
+        }
+      }
     } catch (error) {
       notes = [];
       setFeedback(error?.message || 'No se pudieron cargar las notas.');

@@ -14,6 +14,43 @@ export function navigate(path, options) {
   activeRouter.navigate(path, options);
 }
 
+function compilePattern(pattern) {
+  const paramNames = [];
+  const escaped = pattern
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/:([A-Za-z0-9_]+)/g, (_, name) => {
+      paramNames.push(name);
+      return '([^/]+)';
+    });
+  return { regex: new RegExp(`^${escaped}$`), paramNames };
+}
+
+function matchEntry(table, path) {
+  if (Object.prototype.hasOwnProperty.call(table, path)) {
+    return { handler: table[path], params: {} };
+  }
+
+  for (const [pattern, handler] of Object.entries(table)) {
+    if (!pattern.includes(':')) continue;
+    const { regex, paramNames } = compilePattern(pattern);
+    const match = path.match(regex);
+    if (!match) continue;
+
+    const params = {};
+    paramNames.forEach((name, index) => {
+      const raw = match[index + 1];
+      try {
+        params[name] = decodeURIComponent(raw);
+      } catch {
+        params[name] = raw;
+      }
+    });
+    return { handler, params };
+  }
+
+  return null;
+}
+
 export class Router {
   constructor({ outlet, routes, guards = {}, notFound, onRender }) {
     this.outlet = outlet;
@@ -44,20 +81,24 @@ export class Router {
     this.render();
   }
 
-  render() {
+  render(visited = new Set()) {
     const path = window.location.pathname;
-    const guard = this.guards[path];
-    const redirect = guard?.();
+    const guardMatch = matchEntry(this.guards, path);
+    const redirect = guardMatch?.handler({ path, params: guardMatch.params });
 
-    if (redirect && redirect !== path) {
+    if (redirect && redirect !== path && !visited.has(redirect)) {
+      visited.add(path);
       window.history.replaceState({}, '', redirect);
-      this.render();
+      this.render(visited);
       return;
     }
 
-    const view = this.routes[path] ?? this.notFound;
+    const routeMatch = matchEntry(this.routes, path);
+    const view = routeMatch?.handler ?? this.notFound;
+    const params = routeMatch?.params ?? {};
+
     clearElement(this.outlet);
-    this.outlet.append(view());
-    this.onRender?.({ path });
+    this.outlet.append(view({ path, params }));
+    this.onRender?.({ path, params });
   }
 }

@@ -25,9 +25,17 @@ export function ProfileView() {
 
   const section = createElement('section', { className: 'profile-view' });
   const detailsForm = createElement('form', { className: 'profile-form' });
-  const detailsStatus = createElement('p', { className: 'profile-status', role: 'status' });
+  const detailsStatus = createElement('p', {
+    className: 'profile-status',
+    role: 'status',
+    'aria-live': 'polite',
+  });
   const passwordForm = createElement('form', { className: 'profile-form' });
-  const passwordStatus = createElement('p', { className: 'profile-status', role: 'status' });
+  const passwordStatus = createElement('p', {
+    className: 'profile-status',
+    role: 'status',
+    'aria-live': 'polite',
+  });
   const themeForm = createElement('form', { className: 'profile-form' });
   const themeStatus = createElement('p', {
     className: 'profile-status',

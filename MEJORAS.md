@@ -48,12 +48,12 @@ Listado de mejoras agrupadas por tipo, basado en una revisión del código actua
 - [x] **Diseño responsive/móvil**: verificado; `main.css` ya incluye media query a 720px para navbar, welcome, notas y perfil.
 - [x] **Navegación sin recarga completa**: `Navbar` y `HomeView` usan el router (`navigate`); el navbar se re-renderiza en cada navegación y muestra Perfil/Cerrar sesión solo con sesión activa.
 - [x] **Mejorar el router**:
-  - Query strings y hash preservados al navegar; rutas dinámicas pendientes (hoy son estáticas).
+  - Query strings y hash preservados al navegar; rutas dinámicas (`:param`) con guardas, decodificación de parámetros y protección contra bucles de redirección (`src/router/router.js`, ruta `/notes/:id`).
   - Respetar Ctrl/Cmd/Shift/Alt+click, botón central, `target` y `download` en el handler global de enlaces.
-  - Guardas de ruta: `/` redirige a `/notes` con sesión; `/notes` y `/profile` redirigen a `/` sin sesión.
-- [ ] **Accesibilidad**: en progreso (`aria-live` en estados, `aria-label` en diálogo y navbar); falta auditoría de contraste, foco y `prefers-reduced-motion`.
+  - Guardas de ruta: `/` redirige a `/notes` con sesión; `/notes`, `/notes/:id` y `/profile` redirigen a `/` sin sesión.
+- [x] **Accesibilidad**: contraste WCAG AA corregido en ambos temas (incluyendo botones en modo oscuro, navbar y campos del formulario), `:focus-visible`, skip link, `aria-live` en formularios de perfil, `aria-pressed` en tarjetas, `aria-labelledby`/`aria-describedby` y restauración de foco en diálogos, navegación por flechas/`Home`/`End` en la lista de notas y `prefers-reduced-motion`.
 - [x] **Corregir feedback tras eliminar**: `startNewNote({ keepFeedback: true })` conserva el mensaje "Nota eliminada.".
-- [ ] **Confirmación de contraseña y medidor de fuerza** en el registro.
+- [x] **Confirmación de contraseña y medidor de fuerza** en el registro (`HomeView.js`, `src/utils/passwordStrength.js` y validación opcional en `api/auth/register.js`).
 
 ---
 

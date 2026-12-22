@@ -29,6 +29,29 @@ body {
   min-height: 100vh;
 }
 
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.6rem 1rem;
+  color: var(--button-text);
+  background: var(--primary-color);
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform var(--transition-fast);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .main-content {
   flex: 1;
   width: 100%;
@@ -42,7 +65,30 @@ body {
   display: none;
 }
 
-.landing-shell .main-content {
+.landing-shell .skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  padding: 0.6rem 1rem;
+  color: var(--button-text);
+  background: var(--primary-color);
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform var(--transition-fast);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.main-content {
   display: flex;
   max-width: none;
   padding: 0;
@@ -58,7 +104,7 @@ body {
   justify-content: space-between;
   margin: var(--spacing-md) auto 0;
   width: min(1200px, calc(100% - 2 * var(--spacing-md)));
-  background: rgb(255 248 233 / 0.78);
+  background: var(--navbar-background);
 }
 
 .navbar__brand,
@@ -240,7 +286,7 @@ body {
 }
 
 .profile-status--success {
-  color: var(--secondary-color);
+  color: var(--accent-text);
 }
 
 .footer {
@@ -302,7 +348,7 @@ body {
 
 .welcome-kicker,
 .eyebrow {
-  color: var(--secondary-color);
+  color: var(--accent-text);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -362,13 +408,77 @@ body {
   border-radius: 0;
   padding: 0.75rem 0.8rem;
   color: var(--text-primary);
-  background: #fffdf7;
+  background: var(--paper-color);
   outline: none;
 }
 
 .form-field input:focus {
   border-color: var(--secondary-color);
   box-shadow: 0 0 0 3px rgb(201 167 122 / 0.3);
+}
+
+.password-strength {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.password-strength__meter {
+  width: 100%;
+  height: 0.45rem;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--border-color);
+}
+
+.password-strength__meter::-webkit-progress-bar {
+  background: var(--border-color);
+  border-radius: 999px;
+}
+
+.password-strength__meter::-webkit-progress-value {
+  border-radius: 999px;
+  transition: width var(--transition-fast);
+}
+
+.password-strength__meter::-moz-progress-bar {
+  border-radius: 999px;
+}
+
+.password-strength--weak .password-strength__meter::-webkit-progress-value,
+.password-strength--weak .password-strength__meter::-moz-progress-bar {
+  background: var(--strength-weak);
+}
+
+.password-strength--fair .password-strength__meter::-webkit-progress-value,
+.password-strength--fair .password-strength__meter::-moz-progress-bar {
+  background: var(--strength-fair);
+}
+
+.password-strength--good .password-strength__meter::-webkit-progress-value,
+.password-strength--good .password-strength__meter::-moz-progress-bar,
+.password-strength--strong .password-strength__meter::-webkit-progress-value,
+.password-strength--strong .password-strength__meter::-moz-progress-bar {
+  background: var(--strength-good);
+}
+
+.password-strength__label {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.password-strength--weak .password-strength__label {
+  color: var(--strength-weak);
+}
+
+.password-strength--fair .password-strength__label {
+  color: var(--strength-fair);
+}
+
+.password-strength--good .password-strength__label,
+.password-strength--strong .password-strength__label {
+  color: var(--strength-good);
 }
 
 .auth-submit {
@@ -395,7 +505,7 @@ body {
 }
 
 .auth-switch:hover {
-  color: var(--secondary-color);
+  color: var(--accent-text);
   background: transparent;
 }
 
@@ -574,7 +684,7 @@ body {
 }
 
 .note-feedback {
-  color: var(--secondary-color);
+  color: var(--accent-text);
   font-size: 0.75rem;
   text-transform: none;
 }
@@ -693,11 +803,12 @@ body {
 }
 
 .confirm-delete-button {
+  color: var(--button-text);
   background: var(--danger-color);
 }
 
 .confirm-delete-button:hover {
-  background: #7d2c22;
+  background: var(--danger-hover);
 }
 
 button {
@@ -706,7 +817,7 @@ button {
   border-radius: var(--radius-md);
   padding: var(--spacing-sm) var(--spacing-md);
   background-color: var(--primary-color);
-  color: white;
+  color: var(--button-text);
   transition: background-color var(--transition-fast);
 }
 
@@ -771,7 +882,7 @@ button:hover {
 }
 
 .sessions-list__close:hover {
-  color: white;
+  color: var(--button-text);
   background: var(--danger-color);
 }
 
@@ -859,7 +970,7 @@ button:hover {
 }
 
 .note-card__favorite {
-  color: var(--secondary-color);
+  color: var(--accent-text);
   font-size: 0.95rem;
 }
 
@@ -929,7 +1040,7 @@ button:hover {
 }
 
 .trash-purge-button:hover {
-  color: white;
+  color: var(--button-text);
   background: var(--danger-color);
 }
 
@@ -951,7 +1062,7 @@ button:hover {
 
 .note-favorite-button[aria-pressed='true'] {
   border-color: var(--secondary-color);
-  color: var(--secondary-color);
+  color: var(--accent-text);
 }
 
 .note-favorite-button:hover {
@@ -1015,5 +1126,16 @@ button:hover {
   .profile-view__heading {
     align-items: start;
     flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

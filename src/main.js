@@ -34,12 +34,14 @@ async function bootstrap() {
     routes: {
       '/': HomeView,
       '/notes': NotesView,
+      '/notes/:id': NotesView,
       '/profile': ProfileView,
       '/404': NotFoundView,
     },
     guards: {
       '/': () => (authService.getCurrentUser() ? '/notes' : null),
       '/notes': () => (authService.getCurrentUser() ? null : '/'),
+      '/notes/:id': () => (authService.getCurrentUser() ? null : '/'),
       '/profile': () => (authService.getCurrentUser() ? null : '/'),
     },
     onRender: renderNavbar,
