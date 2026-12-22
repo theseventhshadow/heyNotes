@@ -1,26 +1,21 @@
 import * as cryptoService from './cryptoService.js';
+import { request } from './httpClient.js';
 
 let currentUser = null;
-
-async function request(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-  });
-  const data = response.status === 204 ? null : await response.json();
-  if (!response.ok) throw new Error(data?.error || 'No se pudo completar la solicitud.');
-  return data;
-}
 
 export const authService = {
   getCurrentUser() {
     return currentUser;
   },
 
+  handleUnauthorized() {
+    currentUser = null;
+    cryptoService.clearEncryptionKey();
+  },
+
   async restoreSession() {
     try {
-      const data = await request('/api/auth/me');
+      const data = await request('/api/auth/me', { skipAuthRedirect: true });
       currentUser = data.user;
       await cryptoService.restoreKey(currentUser.id);
     } catch {
@@ -44,21 +39,24 @@ export const authService = {
     const data = await request('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(credentials),
+      skipAuthRedirect: true,
     });
     currentUser = data.user;
     try {
       await this.unlockEncryption(credentials.password);
     } catch (error) {
-      await request('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      await request('/api/auth/logout', { method: 'POST', skipAuthRedirect: true }).catch(() => {});
       currentUser = null;
       cryptoService.clearEncryptionKey();
-      throw new Error('No se pudieron desbloquear tus notas. Comprueba tu contraseña.');
+      throw new Error('No se pudieron desbloquear tus notas. Comprueba tu contraseña.', {
+        cause: error,
+      });
     }
     return currentUser;
   },
 
   async logout() {
-    await request('/api/auth/logout', { method: 'POST' });
+    await request('/api/auth/logout', { method: 'POST', skipAuthRedirect: true });
     currentUser = null;
     cryptoService.clearEncryptionKey();
   },
@@ -67,6 +65,7 @@ export const authService = {
     const data = await request('/api/auth/profile', {
       method: 'PATCH',
       body: JSON.stringify({ action: 'username', ...details }),
+      skipAuthRedirect: true,
     });
     currentUser = data.user;
     return currentUser;
@@ -78,6 +77,7 @@ export const authService = {
     const data = await request('/api/auth/profile', {
       method: 'PATCH',
       body: JSON.stringify({ action: 'password', ...credentials, ...encryptionMetadata }),
+      skipAuthRedirect: true,
     });
     currentUser = data.user;
     return currentUser;
@@ -103,7 +103,9 @@ export const authService = {
   },
 
   async revokeSession(id) {
-    const data = await request(`/api/auth/sessions?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+    const data = await request(`/api/auth/sessions?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
     return data.revoked;
   },
 
@@ -124,6 +126,7 @@ export const authService = {
           currentPassword: password,
           ...encryptionMetadata,
         }),
+        skipAuthRedirect: true,
       });
       currentUser = data.user;
     } catch (error) {

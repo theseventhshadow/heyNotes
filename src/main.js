@@ -2,6 +2,7 @@ import { Navbar } from './components/navbar/Navbar.js';
 import { Footer } from './components/footer/Footer.js';
 import { Router, navigate, setActiveRouter } from './router/router.js';
 import { authService } from './services/authService.js';
+import { setUnauthorizedHandler } from './services/httpClient.js';
 import { getState, setState } from './state/appState.js';
 import { HomeView } from './views/HomeView.js';
 import { NotesView } from './views/NotesView.js';
@@ -44,6 +45,10 @@ async function bootstrap() {
     onRender: renderNavbar,
   });
   setActiveRouter(router);
+  setUnauthorizedHandler(() => {
+    authService.handleUnauthorized();
+    navigate('/', { replace: true });
+  });
   router.init();
 
   document.addEventListener('click', (event) => {

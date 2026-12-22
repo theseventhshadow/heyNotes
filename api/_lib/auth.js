@@ -28,7 +28,10 @@ function cookieOptions(maxAge) {
 
 export function setSessionCookie(res, token) {
   const secure = process.env.VERCEL === '1' ? '; Secure' : '';
-  res.setHeader('Set-Cookie', `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 24 * 60 * 60}${secure}`);
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 24 * 60 * 60}${secure}`,
+  );
 }
 
 export function clearSessionCookie(res) {
@@ -69,7 +72,8 @@ export function getSessionToken(req) {
 export async function listUserSessions(req, userId) {
   const db = await getDb();
   const currentHash = hashToken(getSessionToken(req) || '');
-  const sessions = await db.collection('sessions')
+  const sessions = await db
+    .collection('sessions')
     .find({ userId: new ObjectId(userId), expiresAt: { $gt: new Date() } })
     .sort({ createdAt: -1 })
     .toArray();
@@ -141,9 +145,4 @@ export async function destroySession(req, res) {
     await db.collection('sessions').deleteOne({ tokenHash: hashToken(token) });
   }
   clearSessionCookie(res);
-}
-
-export function sendMethodNotAllowed(res) {
-  res.setHeader('Allow', 'POST');
-  return res.status(405).json({ error: 'Método no permitido.' });
 }

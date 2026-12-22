@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { ObjectId } from 'mongodb';
 import { getDb } from '../_lib/db.js';
 import { createSession, getAuthenticatedUser, invalidateUserSessions } from '../_lib/auth.js';
+import { sendError, sendMethodNotAllowed, sendServerError } from '../_lib/http.js';
 import { enforceSameOrigin } from '../_lib/security.js';
 import {
   isValidEncryptionMetadata,
@@ -22,26 +23,23 @@ function serializeUser(user) {
 }
 
 export default async function handler(req, res) {
-  if (req.method !== 'PATCH') {
-    res.setHeader('Allow', 'PATCH');
-    return res.status(405).json({ error: 'Método no permitido.' });
-  }
+  if (req.method !== 'PATCH') return sendMethodNotAllowed(res, 'PATCH');
   if (!enforceSameOrigin(req, res)) return;
 
   try {
     const authenticatedUser = await getAuthenticatedUser(req);
-    if (!authenticatedUser) return res.status(401).json({ error: 'Necesitas iniciar sesión.' });
+    if (!authenticatedUser) return sendError(res, 401, 'Necesitas iniciar sesión.');
 
     const { action, currentPassword } = req.body || {};
     const db = await getDb();
     const users = db.collection('users');
     const user = await users.findOne({ _id: new ObjectId(authenticatedUser.id) });
-    if (!user) return res.status(401).json({ error: 'Necesitas iniciar sesión.' });
+    if (!user) return sendError(res, 401, 'Necesitas iniciar sesión.');
 
     if (action === 'theme') {
       const { theme } = req.body || {};
       if (!['light', 'dark'].includes(theme)) {
-        return res.status(400).json({ error: 'Tema no válido.' });
+        return sendError(res, 400, 'Tema no válido.');
       }
 
       const result = await users.findOneAndUpdate(
@@ -53,19 +51,19 @@ export default async function handler(req, res) {
     }
 
     if (typeof currentPassword !== 'string' || !currentPassword) {
-      return res.status(400).json({ error: 'La contraseña actual es obligatoria.' });
+      return sendError(res, 400, 'La contraseña actual es obligatoria.');
     }
     if (currentPassword.length > LIMITS.loginPasswordMax) {
-      return res.status(401).json({ error: 'La contraseña actual no es correcta.' });
+      return sendError(res, 401, 'La contraseña actual no es correcta.');
     }
 
     const passwordMatches = await bcrypt.compare(currentPassword, user.passwordHash);
-    if (!passwordMatches) return res.status(401).json({ error: 'La contraseña actual no es correcta.' });
+    if (!passwordMatches) return sendError(res, 401, 'La contraseña actual no es correcta.');
 
     if (action === 'encryption-init') {
       const { encryptionSalt, encryptedDataKey } = req.body || {};
       if (!isValidEncryptionMetadata({ encryptionSalt, encryptedDataKey })) {
-        return res.status(400).json({ error: 'Faltan o no son válidos los datos de cifrado.' });
+        return sendError(res, 400, 'Faltan o no son válidos los datos de cifrado.');
       }
 
       const result = await users.findOneAndUpdate(
@@ -81,9 +79,11 @@ export default async function handler(req, res) {
       const normalizedUsername = normalizeUsername(username);
 
       if (!isValidUsername(normalizedUsername)) {
-        return res.status(400).json({
-          error: `El usuario debe tener entre ${LIMITS.usernameMin} y ${LIMITS.usernameMax} caracteres (letras, números, . _ -).`,
-        });
+        return sendError(
+          res,
+          400,
+          `El usuario debe tener entre ${LIMITS.usernameMin} y ${LIMITS.usernameMax} caracteres (letras, números, . _ -).`,
+        );
       }
 
       const result = await users.findOneAndUpdate(
@@ -97,17 +97,19 @@ export default async function handler(req, res) {
     if (action === 'password') {
       const { newPassword, confirmPassword } = req.body || {};
       if (!isValidPassword(newPassword)) {
-        return res.status(400).json({
-          error: `La nueva contraseña debe tener entre ${LIMITS.passwordMin} y ${LIMITS.passwordMax} caracteres.`,
-        });
+        return sendError(
+          res,
+          400,
+          `La nueva contraseña debe tener entre ${LIMITS.passwordMin} y ${LIMITS.passwordMax} caracteres.`,
+        );
       }
       if (newPassword !== confirmPassword) {
-        return res.status(400).json({ error: 'Las nuevas contraseñas no coinciden.' });
+        return sendError(res, 400, 'Las nuevas contraseñas no coinciden.');
       }
 
       const { encryptionSalt, encryptedDataKey } = req.body || {};
       if (!isValidEncryptionMetadata({ encryptionSalt, encryptedDataKey })) {
-        return res.status(400).json({ error: 'Debes desbloquear tus notas antes de cambiar la contraseña.' });
+        return sendError(res, 400, 'Debes desbloquear tus notas antes de cambiar la contraseña.');
       }
 
       const passwordHash = await bcrypt.hash(newPassword, 12);
@@ -121,10 +123,9 @@ export default async function handler(req, res) {
       return res.status(200).json({ user: serializeUser(result) });
     }
 
-    return res.status(400).json({ error: 'Operación de perfil no válida.' });
+    return sendError(res, 400, 'Operación de perfil no válida.');
   } catch (error) {
-    if (error.code === 11000) return res.status(409).json({ error: 'Ese nombre de usuario ya está en uso.' });
-    console.error(error);
-    return res.status(500).json({ error: 'No se pudo actualizar el perfil.' });
+    if (error.code === 11000) return sendError(res, 409, 'Ese nombre de usuario ya está en uso.');
+    return sendServerError(res, error, 'No se pudo actualizar el perfil.');
   }
 }

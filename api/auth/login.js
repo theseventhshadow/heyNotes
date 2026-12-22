@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { getDb } from '../_lib/db.js';
-import { createSession, sendMethodNotAllowed } from '../_lib/auth.js';
+import { createSession } from '../_lib/auth.js';
+import { sendError, sendMethodNotAllowed, sendServerError } from '../_lib/http.js';
 import { enforceRateLimits, getClientIp } from '../_lib/rateLimit.js';
 import { enforceSameOrigin } from '../_lib/security.js';
 import { usernameKey, LIMITS } from '../_lib/validation.js';
@@ -15,23 +16,35 @@ export default async function handler(req, res) {
 
   try {
     const { username, password } = req.body || {};
-    if (typeof username !== 'string' || typeof password !== 'string' || password.length > LIMITS.loginPasswordMax) {
-      return res.status(400).json({ error: 'Usuario o contraseña incorrectos.' });
+    if (
+      typeof username !== 'string' ||
+      typeof password !== 'string' ||
+      password.length > LIMITS.loginPasswordMax
+    ) {
+      return sendError(res, 400, 'Usuario o contraseña incorrectos.');
     }
     const normalizedUsername = usernameKey(username);
 
-    const rules = [{ key: `login:ip:${getClientIp(req)}`, limit: LOGIN_IP_LIMIT, windowMs: LOGIN_WINDOW_MS }];
+    const rules = [
+      { key: `login:ip:${getClientIp(req)}`, limit: LOGIN_IP_LIMIT, windowMs: LOGIN_WINDOW_MS },
+    ];
     if (normalizedUsername) {
-      rules.push({ key: `login:user:${normalizedUsername}`, limit: LOGIN_USER_LIMIT, windowMs: LOGIN_WINDOW_MS });
+      rules.push({
+        key: `login:user:${normalizedUsername}`,
+        limit: LOGIN_USER_LIMIT,
+        windowMs: LOGIN_WINDOW_MS,
+      });
     }
     if (!(await enforceRateLimits(res, rules))) return;
 
     const db = await getDb();
-    const user = normalizedUsername ? await db.collection('users').findOne({ usernameLower: normalizedUsername }) : null;
+    const user = normalizedUsername
+      ? await db.collection('users').findOne({ usernameLower: normalizedUsername })
+      : null;
     const passwordMatches = user ? await bcrypt.compare(password, user.passwordHash) : false;
 
     if (!user || !passwordMatches) {
-      return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+      return sendError(res, 401, 'Usuario o contraseña incorrectos.');
     }
 
     await createSession(res, user._id.toString());
@@ -45,7 +58,6 @@ export default async function handler(req, res) {
       },
     });
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ error: 'No se pudo iniciar sesión.' });
+    return sendServerError(res, error, 'No se pudo iniciar sesión.');
   }
 }

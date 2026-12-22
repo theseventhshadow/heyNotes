@@ -10,7 +10,10 @@ export function Navbar() {
 
   function updateThemeButton(theme) {
     themeButton.textContent = theme === 'dark' ? 'Modo claro' : 'Modo oscuro';
-    themeButton.setAttribute('aria-label', `Cambiar a ${theme === 'dark' ? 'modo claro' : 'modo oscuro'}`);
+    themeButton.setAttribute(
+      'aria-label',
+      `Cambiar a ${theme === 'dark' ? 'modo claro' : 'modo oscuro'}`,
+    );
   }
 
   updateThemeButton(getState().theme);
@@ -32,9 +35,14 @@ export function Navbar() {
   });
 
   if (currentUser) {
-    const profileLink = createElement('a', {
-      href: '/profile', className: 'navbar__action',
-    }, 'Perfil');
+    const profileLink = createElement(
+      'a',
+      {
+        href: '/profile',
+        className: 'navbar__action',
+      },
+      'Perfil',
+    );
     const logoutButton = createElement(
       'button',
       { type: 'button', className: 'navbar__action navbar__action--danger' },
@@ -56,7 +64,11 @@ export function Navbar() {
   return createElement(
     'nav',
     { className: 'navbar card', 'aria-label': 'Navegación principal' },
-    createElement('a', { href: currentUser ? '/notes' : '/', className: 'navbar__brand' }, 'heyNotes'),
+    createElement(
+      'a',
+      { href: currentUser ? '/notes' : '/', className: 'navbar__brand' },
+      'heyNotes',
+    ),
     createElement('div', { className: 'navbar__actions' }, ...actions),
   );
 }

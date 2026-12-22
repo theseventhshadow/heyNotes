@@ -25,22 +25,28 @@ export function usernameKey(value) {
 
 export function isValidUsername(value) {
   const normalized = normalizeUsername(value);
-  return normalized.length >= LIMITS.usernameMin
-    && normalized.length <= LIMITS.usernameMax
-    && USERNAME_PATTERN.test(normalized);
+  return (
+    normalized.length >= LIMITS.usernameMin &&
+    normalized.length <= LIMITS.usernameMax &&
+    USERNAME_PATTERN.test(normalized)
+  );
 }
 
 export function isValidPassword(value) {
-  return typeof value === 'string'
-    && value.length >= LIMITS.passwordMin
-    && value.length <= LIMITS.passwordMax;
+  return (
+    typeof value === 'string' &&
+    value.length >= LIMITS.passwordMin &&
+    value.length <= LIMITS.passwordMax
+  );
 }
 
 export function isValidEncryptionMetadata({ encryptionSalt, encryptedDataKey }) {
-  return typeof encryptionSalt === 'string'
-    && SALT_PATTERN.test(encryptionSalt)
-    && typeof encryptedDataKey === 'string'
-    && ENCRYPTED_KEY_PATTERN.test(encryptedDataKey);
+  return (
+    typeof encryptionSalt === 'string' &&
+    SALT_PATTERN.test(encryptionSalt) &&
+    typeof encryptedDataKey === 'string' &&
+    ENCRYPTED_KEY_PATTERN.test(encryptedDataKey)
+  );
 }
 
 export function isValidNoteColor(value) {
@@ -48,11 +54,13 @@ export function isValidNoteColor(value) {
 }
 
 export function isValidEncryptedNote({ title, content, tags = '' }) {
-  return typeof title === 'string'
-    && title.length > 0
-    && title.length <= LIMITS.noteTitleCipher
-    && typeof content === 'string'
-    && content.length <= LIMITS.noteContentCipher
-    && typeof tags === 'string'
-    && tags.length <= LIMITS.noteTagsCipher;
+  return (
+    typeof title === 'string' &&
+    title.length > 0 &&
+    title.length <= LIMITS.noteTitleCipher &&
+    typeof content === 'string' &&
+    content.length <= LIMITS.noteContentCipher &&
+    typeof tags === 'string' &&
+    tags.length <= LIMITS.noteTagsCipher
+  );
 }

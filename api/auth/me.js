@@ -1,14 +1,14 @@
-import { getAuthenticatedUser, sendMethodNotAllowed } from '../_lib/auth.js';
+import { getAuthenticatedUser } from '../_lib/auth.js';
+import { sendError, sendMethodNotAllowed, sendServerError } from '../_lib/http.js';
 
 export default async function handler(req, res) {
-  if (req.method !== 'GET') return sendMethodNotAllowed(res);
+  if (req.method !== 'GET') return sendMethodNotAllowed(res, 'GET');
 
   try {
     const user = await getAuthenticatedUser(req);
-    if (!user) return res.status(401).json({ error: 'Sesión no válida.' });
+    if (!user) return sendError(res, 401, 'Sesión no válida.');
     return res.status(200).json({ user });
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ error: 'No se pudo recuperar la sesión.' });
+    return sendServerError(res, error, 'No se pudo recuperar la sesión.');
   }
 }

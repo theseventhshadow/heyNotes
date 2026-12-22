@@ -1,15 +1,5 @@
 import { decryptText, encryptText } from './cryptoService.js';
-
-async function request(path, options = {}) {
-  const response = await fetch(path, {
-    ...options,
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-  });
-  const data = response.status === 204 ? null : await response.json();
-  if (!response.ok) throw new Error(data?.error || 'No se pudo completar la solicitud.');
-  return data;
-}
+import { request } from './httpClient.js';
 
 function plainNote(note) {
   return {
@@ -66,9 +56,11 @@ async function migrateLegacyNote(note) {
 
 async function fetchNotes(includeTrash = false) {
   const data = await request(`/api/notes${includeTrash ? '?trash=1' : ''}`);
-  const results = await Promise.allSettled(data.notes.map((note) => (
-    note.encryptionVersion === 1 ? decryptNote(note) : migrateLegacyNote(note)
-  )));
+  const results = await Promise.allSettled(
+    data.notes.map((note) =>
+      note.encryptionVersion === 1 ? decryptNote(note) : migrateLegacyNote(note),
+    ),
+  );
   return results.map((result, index) => {
     if (result.status === 'fulfilled') return result.value;
     const note = data.notes[index];

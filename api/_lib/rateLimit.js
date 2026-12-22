@@ -31,7 +31,10 @@ async function consumeRateLimit({ key, limit, windowMs }) {
   const count = result?.count ?? 1;
   if (count > limit) {
     const blockedUntil = result?.expiresAt ?? expiresAt;
-    const retryAfterSeconds = Math.max(1, Math.ceil((blockedUntil.getTime() - now.getTime()) / 1000));
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((blockedUntil.getTime() - now.getTime()) / 1000),
+    );
     return { allowed: false, retryAfterSeconds };
   }
 

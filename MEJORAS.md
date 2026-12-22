@@ -59,16 +59,16 @@ Listado de mejoras agrupadas por tipo, basado en una revisión del código actua
 
 ## 4. Calidad de código y arquitectura
 
-- [ ] **Extraer cliente HTTP común**: `request()` está duplicado en `authService.js` y `notesService.js`. Centralizar con manejo de 401 (redirigir a login) y errores de red.
-- [ ] **Limpiar estado global**: `sidebarOpen` en `appState` no se usa; eliminar o implementar la sidebar.
-- [ ] **Refactorizar `cryptoService`**: singleton con estado global; considerar clase/instancia inyectable para facilitar tests.
-- [ ] **Tests**: unitarios de cifrado, handlers de API y router.
-- [ ] **Linter y formatter**: ESLint + Prettier.
-- [ ] **`.env.example`** y documentación del formato de datos.
-- [ ] **Verificar codificación UTF-8** de README y archivos fuente (se observan caracteres corruptos).
-- [ ] **CI**: GitHub Actions con lint, tests y build; previews automáticos.
-- [ ] **Centralizar respuestas de error** del backend (mensajes consistentes, evitar detalles internos en 500).
-- [ ] **Renderizado incremental de la lista de notas**: `renderList()` reconstruye toda la lista en cada cambio; considerar actualización incremental o virtualización.
+- [x] **Extraer cliente HTTP común**: `src/services/httpClient.js` centraliza `request()` con manejo de 401 (redirigir a login) y errores de red.
+- [x] **Limpiar estado global**: `sidebarOpen` eliminado de `appState`.
+- [x] **Refactorizar `cryptoService`**: factory `createCryptoService()` inyectable para tests manteniendo compatibilidad con el singleton exportado.
+- [x] **Tests**: unitarios de cifrado, cliente HTTP, validaciones, handlers de API y router (`node --test`).
+- [x] **Linter y formatter**: ESLint + Prettier configurados y aplicados.
+- [x] **`.env.example`** y documentación del formato de datos en `README.md`.
+- [x] **Verificar codificación UTF-8** de README y archivos fuente (sin caracteres de reemplazo `U+FFFD`).
+- [x] **CI**: GitHub Actions (`.github/workflows/ci.yml`) con lint, format check, tests y build.
+- [x] **Centralizar respuestas de error** del backend en `api/_lib/http.js` (`sendError`, `sendMethodNotAllowed`, `sendServerError`).
+- [x] **Renderizado incremental de la lista de notas**: `renderList()` en `NotesView.js` reconcilia tarjetas por `id` y firma de contenido en vez de reconstruir toda la lista.
 
 ---
 

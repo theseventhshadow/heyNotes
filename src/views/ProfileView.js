@@ -3,7 +3,12 @@ import { authService } from '../services/authService.js';
 import { getState, setState } from '../state/appState.js';
 
 function createField(label, properties) {
-  return createElement('label', { className: 'profile-form__field' }, label, createElement('input', properties));
+  return createElement(
+    'label',
+    { className: 'profile-form__field' },
+    label,
+    createElement('input', properties),
+  );
 }
 
 export function ProfileView() {
@@ -24,11 +29,25 @@ export function ProfileView() {
   const passwordForm = createElement('form', { className: 'profile-form' });
   const passwordStatus = createElement('p', { className: 'profile-status', role: 'status' });
   const themeForm = createElement('form', { className: 'profile-form' });
-  const themeStatus = createElement('p', { className: 'profile-status', role: 'status', 'aria-live': 'polite' });
-  const sessionsPanel = createElement('div', { className: 'profile-panel card profile-panel--wide' });
-  const sessionsInfo = createElement('p', { className: 'profile-form__intro' }, 'Comprobando sesiones activas…');
+  const themeStatus = createElement('p', {
+    className: 'profile-status',
+    role: 'status',
+    'aria-live': 'polite',
+  });
+  const sessionsPanel = createElement('div', {
+    className: 'profile-panel card profile-panel--wide',
+  });
+  const sessionsInfo = createElement(
+    'p',
+    { className: 'profile-form__intro' },
+    'Comprobando sesiones activas…',
+  );
   const sessionsList = createElement('ul', { className: 'sessions-list' });
-  const sessionsStatus = createElement('p', { className: 'profile-status', role: 'status', 'aria-live': 'polite' });
+  const sessionsStatus = createElement('p', {
+    className: 'profile-status',
+    role: 'status',
+    'aria-live': 'polite',
+  });
   const revokeButton = createElement(
     'button',
     { type: 'button', className: 'profile-form__submit', disabled: 'true' },
@@ -38,36 +57,73 @@ export function ProfileView() {
   detailsForm.append(
     createElement('p', { className: 'eyebrow' }, 'Datos de acceso'),
     createElement('h2', {}, 'Tu usuario'),
-    createElement('p', { className: 'profile-form__intro' }, 'Confirma tu contraseña actual para guardar estos cambios.'),
+    createElement(
+      'p',
+      { className: 'profile-form__intro' },
+      'Confirma tu contraseña actual para guardar estos cambios.',
+    ),
     createField('Nombre de usuario', {
-      name: 'username', type: 'text', autocomplete: 'username', required: 'true',
-      minlength: '3', maxlength: '30', value: currentUser.username,
+      name: 'username',
+      type: 'text',
+      autocomplete: 'username',
+      required: 'true',
+      minlength: '3',
+      maxlength: '30',
+      value: currentUser.username,
     }),
     createField('Contraseña actual', {
-      name: 'currentPassword', type: 'password', autocomplete: 'current-password', required: 'true',
+      name: 'currentPassword',
+      type: 'password',
+      autocomplete: 'current-password',
+      required: 'true',
     }),
-    createElement('button', { type: 'submit', className: 'profile-form__submit' }, 'Guardar usuario'),
+    createElement(
+      'button',
+      { type: 'submit', className: 'profile-form__submit' },
+      'Guardar usuario',
+    ),
     detailsStatus,
   );
 
   passwordForm.append(
     createElement('p', { className: 'eyebrow' }, 'Seguridad'),
     createElement('h2', {}, 'Cambiar contraseña'),
-    createElement('p', { className: 'profile-form__intro' }, 'Necesitarás tu contraseña actual y confirmar la nueva.'),
+    createElement(
+      'p',
+      { className: 'profile-form__intro' },
+      'Necesitarás tu contraseña actual y confirmar la nueva.',
+    ),
     createField('Contraseña actual', {
-      name: 'currentPassword', type: 'password', autocomplete: 'current-password', required: 'true',
+      name: 'currentPassword',
+      type: 'password',
+      autocomplete: 'current-password',
+      required: 'true',
     }),
     createField('Nueva contraseña', {
-      name: 'newPassword', type: 'password', autocomplete: 'new-password', minlength: '8', required: 'true',
+      name: 'newPassword',
+      type: 'password',
+      autocomplete: 'new-password',
+      minlength: '8',
+      required: 'true',
     }),
     createField('Repite la nueva contraseña', {
-      name: 'confirmPassword', type: 'password', autocomplete: 'new-password', minlength: '8', required: 'true',
+      name: 'confirmPassword',
+      type: 'password',
+      autocomplete: 'new-password',
+      minlength: '8',
+      required: 'true',
     }),
-    createElement('button', { type: 'submit', className: 'profile-form__submit' }, 'Actualizar contraseña'),
+    createElement(
+      'button',
+      { type: 'submit', className: 'profile-form__submit' },
+      'Actualizar contraseña',
+    ),
     passwordStatus,
   );
 
-  const themeSelect = createElement('select', { name: 'theme', className: 'profile-form__select' },
+  const themeSelect = createElement(
+    'select',
+    { name: 'theme', className: 'profile-form__select' },
     createElement('option', { value: 'light' }, 'Modo claro'),
     createElement('option', { value: 'dark' }, 'Modo oscuro'),
   );
@@ -75,9 +131,17 @@ export function ProfileView() {
   themeForm.append(
     createElement('p', { className: 'eyebrow' }, 'Preferencias'),
     createElement('h2', {}, 'Apariencia'),
-    createElement('p', { className: 'profile-form__intro' }, 'Esta preferencia se guardará en tu cuenta y estará disponible en tus dispositivos.'),
+    createElement(
+      'p',
+      { className: 'profile-form__intro' },
+      'Esta preferencia se guardará en tu cuenta y estará disponible en tus dispositivos.',
+    ),
     createElement('label', { className: 'profile-form__field' }, 'Tema', themeSelect),
-    createElement('button', { type: 'submit', className: 'profile-form__submit' }, 'Guardar apariencia'),
+    createElement(
+      'button',
+      { type: 'submit', className: 'profile-form__submit' },
+      'Guardar apariencia',
+    ),
     themeStatus,
   );
 
@@ -98,26 +162,42 @@ export function ProfileView() {
     try {
       const sessions = await authService.getSessions();
       const others = Math.max(0, sessions.length - 1);
-      sessionsInfo.textContent = others === 0
-        ? 'Solo tienes esta sesión activa.'
-        : `Tienes ${sessions.length} sesiones activas (${others} en otros dispositivos).`;
+      sessionsInfo.textContent =
+        others === 0
+          ? 'Solo tienes esta sesión activa.'
+          : `Tienes ${sessions.length} sesiones activas (${others} en otros dispositivos).`;
       revokeButton.disabled = others === 0;
 
       sessionsList.replaceChildren();
       sessions.forEach((session) => {
         const item = createElement('li', { className: 'sessions-list__item' });
-        const details = createElement('div', { className: 'sessions-list__details' },
-          createElement('strong', {}, session.current ? 'Esta sesión' : 'Sesión en otro dispositivo'),
-          createElement('span', {}, `Iniciada: ${formatSessionDate(session.createdAt)} · Expira: ${formatSessionDate(session.expiresAt)}`),
+        const details = createElement(
+          'div',
+          { className: 'sessions-list__details' },
+          createElement(
+            'strong',
+            {},
+            session.current ? 'Esta sesión' : 'Sesión en otro dispositivo',
+          ),
+          createElement(
+            'span',
+            {},
+            `Iniciada: ${formatSessionDate(session.createdAt)} · Expira: ${formatSessionDate(session.expiresAt)}`,
+          ),
         );
         item.append(details);
 
         if (session.current) {
           item.append(createElement('span', { className: 'sessions-list__badge' }, 'Actual'));
         } else {
-          const closeButton = createElement('button', {
-            type: 'button', className: 'sessions-list__close',
-          }, 'Cerrar sesión');
+          const closeButton = createElement(
+            'button',
+            {
+              type: 'button',
+              className: 'sessions-list__close',
+            },
+            'Cerrar sesión',
+          );
           closeButton.addEventListener('click', async () => {
             closeButton.disabled = true;
             closeButton.textContent = 'Cerrando…';
@@ -149,9 +229,10 @@ export function ProfileView() {
     try {
       const revoked = await authService.revokeOtherSessions();
       sessionsStatus.className = 'profile-status profile-status--success';
-      sessionsStatus.textContent = revoked > 0
-        ? `Se cerraron ${revoked} sesiones en otros dispositivos.`
-        : 'No había otras sesiones activas.';
+      sessionsStatus.textContent =
+        revoked > 0
+          ? `Se cerraron ${revoked} sesiones en otros dispositivos.`
+          : 'No había otras sesiones activas.';
     } catch (error) {
       sessionsStatus.className = 'profile-status';
       sessionsStatus.textContent = error.message;
@@ -212,15 +293,21 @@ export function ProfileView() {
   });
 
   section.append(
-    createElement('div', { className: 'profile-view__heading' },
-      createElement('div', {},
+    createElement(
+      'div',
+      { className: 'profile-view__heading' },
+      createElement(
+        'div',
+        {},
         createElement('p', { className: 'eyebrow' }, 'Cuenta'),
         createElement('h1', {}, `Perfil de ${currentUser.username}`),
         createElement('p', {}, 'Mantén tus datos al día y protege el acceso a tus notas.'),
       ),
       createElement('a', { href: '/notes', className: 'button-link' }, 'Volver a mis notas'),
     ),
-    createElement('div', { className: 'profile-grid' },
+    createElement(
+      'div',
+      { className: 'profile-grid' },
       createElement('div', { className: 'profile-panel card' }, detailsForm),
       createElement('div', { className: 'profile-panel card' }, passwordForm),
       createElement('div', { className: 'profile-panel card profile-panel--wide' }, themeForm),

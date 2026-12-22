@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { getDb } from '../_lib/db.js';
-import { createSession, sendMethodNotAllowed } from '../_lib/auth.js';
+import { createSession } from '../_lib/auth.js';
+import { sendError, sendMethodNotAllowed, sendServerError } from '../_lib/http.js';
 import { enforceRateLimits, getClientIp } from '../_lib/rateLimit.js';
 import { enforceSameOrigin } from '../_lib/security.js';
 import {
@@ -19,19 +20,28 @@ export default async function handler(req, res) {
   if (!enforceSameOrigin(req, res)) return;
 
   try {
-    if (!(await enforceRateLimits(res, [
-      { key: `register:ip:${getClientIp(req)}`, limit: REGISTER_IP_LIMIT, windowMs: REGISTER_WINDOW_MS },
-    ]))) return;
+    if (
+      !(await enforceRateLimits(res, [
+        {
+          key: `register:ip:${getClientIp(req)}`,
+          limit: REGISTER_IP_LIMIT,
+          windowMs: REGISTER_WINDOW_MS,
+        },
+      ]))
+    )
+      return;
 
     const { username, password, encryptionSalt, encryptedDataKey } = req.body || {};
     const normalizedUsername = normalizeUsername(username);
     if (!isValidUsername(normalizedUsername) || !isValidPassword(password)) {
-      return res.status(400).json({
-        error: `Usuario de ${LIMITS.usernameMin}-${LIMITS.usernameMax} caracteres (letras, números, . _ -) y una contraseña de entre ${LIMITS.passwordMin} y ${LIMITS.passwordMax} caracteres son obligatorios.`,
-      });
+      return sendError(
+        res,
+        400,
+        `Usuario de ${LIMITS.usernameMin}-${LIMITS.usernameMax} caracteres (letras, números, . _ -) y una contraseña de entre ${LIMITS.passwordMin} y ${LIMITS.passwordMax} caracteres son obligatorios.`,
+      );
     }
     if (!isValidEncryptionMetadata({ encryptionSalt, encryptedDataKey })) {
-      return res.status(400).json({ error: 'Faltan o no son válidos los datos de cifrado.' });
+      return sendError(res, 400, 'Faltan o no son válidos los datos de cifrado.');
     }
 
     const db = await getDb();
@@ -59,9 +69,12 @@ export default async function handler(req, res) {
     });
   } catch (error) {
     if (error.code === 11000) {
-      return res.status(409).json({ error: 'No se pudo crear la cuenta con esos datos. Prueba con otro nombre de usuario.' });
+      return sendError(
+        res,
+        409,
+        'No se pudo crear la cuenta con esos datos. Prueba con otro nombre de usuario.',
+      );
     }
-    console.error(error);
-    return res.status(500).json({ error: 'No se pudo crear la cuenta.' });
+    return sendServerError(res, error, 'No se pudo crear la cuenta.');
   }
 }

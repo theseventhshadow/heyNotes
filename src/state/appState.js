@@ -2,13 +2,15 @@ import { storage } from '../utils/storage.js';
 
 const DEFAULT_STATE = {
   theme: 'light',
-  sidebarOpen: true,
 };
 
-let state = {
+const stored = storage.get('app-state', {});
+const initialState = {
   ...DEFAULT_STATE,
-  ...storage.get('app-state', {}),
+  ...(typeof stored.theme === 'string' ? { theme: stored.theme } : {}),
 };
+
+let state = initialState;
 
 const listeners = new Set();
 

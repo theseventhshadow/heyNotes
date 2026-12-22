@@ -1,5 +1,6 @@
 import { getDb } from '../_lib/db.js';
 import { getAuthenticatedUser } from '../_lib/auth.js';
+import { sendError, sendMethodNotAllowed, sendServerError } from '../_lib/http.js';
 import { enforceSameOrigin } from '../_lib/security.js';
 import { isValidEncryptedNote, isValidNoteColor } from '../_lib/validation.js';
 import { ObjectId } from 'mongodb';
@@ -24,7 +25,7 @@ export default async function handler(req, res) {
     if (!enforceSameOrigin(req, res)) return;
 
     const user = await getAuthenticatedUser(req);
-    if (!user) return res.status(401).json({ error: 'Necesitas iniciar sesión.' });
+    if (!user) return sendError(res, 401, 'Necesitas iniciar sesión.');
 
     const db = await getDb();
     const userId = new ObjectId(user.id);
@@ -41,17 +42,22 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       const {
-        title, content = '', tags = '', favorite = false, color = 'default', encryptionVersion,
+        title,
+        content = '',
+        tags = '',
+        favorite = false,
+        color = 'default',
+        encryptionVersion,
       } = req.body || {};
       if (encryptionVersion !== 1 || typeof title !== 'string' || typeof content !== 'string') {
-        return res.status(400).json({ error: 'La nota debe enviarse cifrada.' });
+        return sendError(res, 400, 'La nota debe enviarse cifrada.');
       }
-      if (!title) return res.status(400).json({ error: 'El título es obligatorio.' });
+      if (!title) return sendError(res, 400, 'El título es obligatorio.');
       if (!isValidEncryptedNote({ title, content, tags })) {
-        return res.status(400).json({ error: 'La nota supera el tamaño máximo permitido.' });
+        return sendError(res, 400, 'La nota supera el tamaño máximo permitido.');
       }
       if (!isValidNoteColor(color) || typeof favorite !== 'boolean') {
-        return res.status(400).json({ error: 'Los metadatos de la nota no son válidos.' });
+        return sendError(res, 400, 'Los metadatos de la nota no son válidos.');
       }
 
       const now = new Date();
@@ -71,10 +77,8 @@ export default async function handler(req, res) {
       return res.status(201).json({ note: serializeNote({ ...note, _id: result.insertedId }) });
     }
 
-    res.setHeader('Allow', 'GET, POST');
-    return res.status(405).json({ error: 'Método no permitido.' });
+    return sendMethodNotAllowed(res, 'GET, POST');
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ error: 'No se pudieron cargar las notas.' });
+    return sendServerError(res, error, 'No se pudieron cargar las notas.');
   }
 }

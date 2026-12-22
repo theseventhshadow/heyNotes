@@ -1,4 +1,5 @@
-import { destroySession, sendMethodNotAllowed } from '../_lib/auth.js';
+import { destroySession } from '../_lib/auth.js';
+import { sendMethodNotAllowed, sendServerError } from '../_lib/http.js';
 import { enforceSameOrigin } from '../_lib/security.js';
 
 export default async function handler(req, res) {
@@ -9,7 +10,6 @@ export default async function handler(req, res) {
     await destroySession(req, res);
     return res.status(204).end();
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ error: 'No se pudo cerrar la sesión.' });
+    return sendServerError(res, error, 'No se pudo cerrar la sesión.');
   }
 }

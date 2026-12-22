@@ -49,7 +49,10 @@ async function migrateLegacyUsers(db) {
 
     await users.updateOne(
       { _id: user._id },
-      { $set: { username, usernameLower: username.toLowerCase() }, $unset: { name: '', email: '' } },
+      {
+        $set: { username, usernameLower: username.toLowerCase() },
+        $unset: { name: '', email: '' },
+      },
     );
   }
 }
