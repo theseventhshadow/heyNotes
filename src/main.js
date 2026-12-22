@@ -4,6 +4,7 @@ import { Router, navigate, setActiveRouter } from './router/router.js';
 import { authService } from './services/authService.js';
 import { setUnauthorizedHandler } from './services/httpClient.js';
 import { getState, setState } from './state/appState.js';
+import { initInstallPrompt } from './utils/installPrompt.js';
 import { applyTheme, watchSystemTheme } from './utils/theme.js';
 import { HomeView } from './views/HomeView.js';
 import { NotesView } from './views/NotesView.js';
@@ -82,4 +83,5 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   });
 }
 
+initInstallPrompt();
 bootstrap();

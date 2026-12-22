@@ -124,6 +124,11 @@ body {
   color: var(--danger-color);
 }
 
+.navbar__action--install {
+  color: var(--accent-text);
+  font-weight: 700;
+}
+
 .profile-dialog {
   position: fixed;
   top: 50%;

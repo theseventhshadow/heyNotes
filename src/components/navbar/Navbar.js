@@ -2,6 +2,11 @@ import { createElement } from '../../utils/dom.js';
 import { authService } from '../../services/authService.js';
 import { navigate } from '../../router/router.js';
 import { getState, setState } from '../../state/appState.js';
+import {
+  canInstallApp,
+  onInstallAvailabilityChange,
+  promptInstallApp,
+} from '../../utils/installPrompt.js';
 import { applyTheme } from '../../utils/theme.js';
 
 const THEME_CYCLE = ['light', 'dark', 'system'];
@@ -14,7 +19,20 @@ const THEME_LABELS = {
 export function Navbar() {
   const currentUser = authService.getCurrentUser();
   const themeButton = createElement('button', { type: 'button', className: 'navbar__action' });
-  const actions = [themeButton];
+  const installButton = createElement(
+    'button',
+    {
+      type: 'button',
+      className: 'navbar__action navbar__action--install',
+      'aria-label': 'Instalar heyNotes como aplicación',
+    },
+    'Instalar app',
+  );
+  installButton.hidden = !canInstallApp();
+  installButton.addEventListener('click', () => {
+    promptInstallApp();
+  });
+  const actions = [installButton, themeButton];
 
   function updateThemeButton(theme) {
     const nextIndex = (THEME_CYCLE.indexOf(theme) + 1) % THEME_CYCLE.length;
@@ -72,7 +90,7 @@ export function Navbar() {
     actions.push(profileLink, logoutButton);
   }
 
-  return createElement(
+  const nav = createElement(
     'nav',
     { className: 'navbar card', 'aria-label': 'Navegación principal' },
     createElement(
@@ -82,4 +100,12 @@ export function Navbar() {
     ),
     createElement('div', { className: 'navbar__actions' }, ...actions),
   );
+  const unsubscribeInstall = onInstallAvailabilityChange((available) => {
+    if (!document.body.contains(nav)) {
+      unsubscribeInstall();
+      return;
+    }
+    installButton.hidden = !available;
+  });
+  return nav;
 }
