@@ -6,9 +6,9 @@ Listado de mejoras agrupadas por tipo, basado en una revisión del código actua
 
 ## 1. Seguridad y correctitud
 
-- [ ] **Rate limiting en login y registro** (`api/auth/login.js`, `api/auth/register.js`): no existe límite de intentos; vulnerable a fuerza bruta. Aplicar límite por IP y/o correo (ej. Upstash Redis o contador en MongoDB).
-- [ ] **Guardar solo el hash de los tokens de sesión** (`api/_lib/auth.js`): hoy se almacenan en texto plano en la colección `sessions`. Hashear con SHA-256 antes de persistir.
-- [ ] **Invalidar otras sesiones al cambiar la contraseña**: tras `action === 'password'` en `api/auth/profile.js`, eliminar las sesiones del usuario (o todas menos la actual).
+- [x] **Rate limiting en login y registro** (`api/auth/login.js`, `api/auth/register.js`): implementado con colección `rate_limits` en MongoDB (TTL) y límites por IP y correo (`api/_lib/rateLimit.js`).
+- [x] **Guardar solo el hash de los tokens de sesión** (`api/_lib/auth.js`): implementado con SHA-256 (`tokenHash`). Las sesiones existentes quedan invalidadas.
+- [x] **Invalidar otras sesiones al cambiar la contraseña**: tras `action === 'password'` en `api/auth/profile.js` se eliminan todas las sesiones del usuario y se crea una nueva para el dispositivo actual.
 - [ ] **Validación de entrada en el backend**:
   - Límites de longitud para `title` y `content` de notas.
   - Validación de formato de email.

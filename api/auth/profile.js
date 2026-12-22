@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { ObjectId } from 'mongodb';
 import { getDb } from '../_lib/db.js';
-import { getAuthenticatedUser } from '../_lib/auth.js';
+import { createSession, getAuthenticatedUser, invalidateUserSessions } from '../_lib/auth.js';
 
 function serializeUser(user) {
   return {
@@ -100,6 +100,8 @@ export default async function handler(req, res) {
         { $set: { passwordHash, encryptionSalt, encryptedDataKey } },
         { returnDocument: 'after' },
       );
+      await invalidateUserSessions(user._id);
+      await createSession(res, user._id.toString());
       return res.status(200).json({ user: serializeUser(result) });
     }
 

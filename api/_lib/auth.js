@@ -1,9 +1,13 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { ObjectId } from 'mongodb';
 import { getDb } from './db.js';
 
 const SESSION_COOKIE = 'heynotes_session';
 const SESSION_DAYS = 7;
+
+function hashToken(token) {
+  return createHash('sha256').update(token).digest('hex');
+}
 
 function parseCookies(cookieHeader = '') {
   return cookieHeader.split(';').reduce((cookies, part) => {
@@ -35,8 +39,18 @@ export async function createSession(res, userId) {
   const token = randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
 
-  await db.collection('sessions').insertOne({ token, userId: new ObjectId(userId), createdAt: new Date(), expiresAt });
+  await db.collection('sessions').insertOne({
+    tokenHash: hashToken(token),
+    userId: new ObjectId(userId),
+    createdAt: new Date(),
+    expiresAt,
+  });
   setSessionCookie(res, token);
+}
+
+export async function invalidateUserSessions(userId) {
+  const db = await getDb();
+  await db.collection('sessions').deleteMany({ userId: new ObjectId(userId) });
 }
 
 export async function getAuthenticatedUser(req) {
@@ -45,7 +59,7 @@ export async function getAuthenticatedUser(req) {
 
   const db = await getDb();
   const session = await db.collection('sessions').findOne({
-    token,
+    tokenHash: hashToken(token),
     expiresAt: { $gt: new Date() },
   });
   if (!session) return null;
@@ -67,7 +81,7 @@ export async function destroySession(req, res) {
   const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
   if (token) {
     const db = await getDb();
-    await db.collection('sessions').deleteOne({ token });
+    await db.collection('sessions').deleteOne({ tokenHash: hashToken(token) });
   }
   clearSessionCookie(res);
 }

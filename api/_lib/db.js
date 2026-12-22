@@ -26,7 +26,9 @@ export async function getDb() {
   if (!cached.indexesReady) {
     await Promise.all([
       db.collection('users').createIndex({ email: 1 }, { unique: true }),
+      db.collection('sessions').createIndex({ tokenHash: 1 }),
       db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+      db.collection('rate_limits').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
       db.collection('notes').createIndex({ userId: 1, updatedAt: -1 }),
     ]);
     cached.indexesReady = true;

@@ -1,11 +1,19 @@
 import bcrypt from 'bcryptjs';
 import { getDb } from '../_lib/db.js';
 import { createSession, sendMethodNotAllowed } from '../_lib/auth.js';
+import { enforceRateLimits, getClientIp } from '../_lib/rateLimit.js';
+
+const REGISTER_WINDOW_MS = 60 * 60 * 1000;
+const REGISTER_IP_LIMIT = 10;
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return sendMethodNotAllowed(res);
 
   try {
+    if (!(await enforceRateLimits(res, [
+      { key: `register:ip:${getClientIp(req)}`, limit: REGISTER_IP_LIMIT, windowMs: REGISTER_WINDOW_MS },
+    ]))) return;
+
     const { name, email, password, encryptionSalt, encryptedDataKey } = req.body || {};
     const normalizedEmail = email?.trim().toLowerCase();
     if (!name?.trim() || !normalizedEmail || !password || password.length < 8) {
