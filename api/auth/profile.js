@@ -1,7 +1,12 @@
 import bcrypt from 'bcryptjs';
 import { ObjectId } from 'mongodb';
 import { getDb } from '../_lib/db.js';
-import { createSession, getAuthenticatedUser, invalidateUserSessions } from '../_lib/auth.js';
+import {
+  clearSessionCookie,
+  createSession,
+  getAuthenticatedUser,
+  invalidateUserSessions,
+} from '../_lib/auth.js';
 import { sendError, sendMethodNotAllowed, sendServerError } from '../_lib/http.js';
 import { enforceSameOrigin } from '../_lib/security.js';
 import {
@@ -23,7 +28,7 @@ function serializeUser(user) {
 }
 
 export default async function handler(req, res) {
-  if (req.method !== 'PATCH') return sendMethodNotAllowed(res, 'PATCH');
+  if (!['PATCH', 'DELETE'].includes(req.method)) return sendMethodNotAllowed(res, 'PATCH, DELETE');
   if (!enforceSameOrigin(req, res)) return;
 
   try {
@@ -36,9 +41,28 @@ export default async function handler(req, res) {
     const user = await users.findOne({ _id: new ObjectId(authenticatedUser.id) });
     if (!user) return sendError(res, 401, 'Necesitas iniciar sesión.');
 
+    if (req.method === 'DELETE') {
+      if (typeof currentPassword !== 'string' || !currentPassword) {
+        return sendError(res, 400, 'La contraseña actual es obligatoria.');
+      }
+      if (currentPassword.length > LIMITS.loginPasswordMax) {
+        return sendError(res, 401, 'La contraseña actual no es correcta.');
+      }
+      const passwordMatches = await bcrypt.compare(currentPassword, user.passwordHash);
+      if (!passwordMatches) return sendError(res, 401, 'La contraseña actual no es correcta.');
+
+      await Promise.all([
+        db.collection('notes').deleteMany({ userId: user._id }),
+        db.collection('sessions').deleteMany({ userId: user._id }),
+        users.deleteOne({ _id: user._id }),
+      ]);
+      clearSessionCookie(res);
+      return res.status(204).end();
+    }
+
     if (action === 'theme') {
       const { theme } = req.body || {};
-      if (!['light', 'dark'].includes(theme)) {
+      if (!['light', 'dark', 'system'].includes(theme)) {
         return sendError(res, 400, 'Tema no válido.');
       }
 

@@ -11,7 +11,11 @@ export const storage = {
   },
 
   set(key, value) {
-    localStorage.setItem(`${STORAGE_PREFIX}${key}`, JSON.stringify(value));
+    try {
+      localStorage.setItem(`${STORAGE_PREFIX}${key}`, JSON.stringify(value));
+    } catch {
+      // localStorage no disponible o lleno.
+    }
   },
 
   remove(key) {

@@ -1,5 +1,6 @@
 import * as cryptoService from './cryptoService.js';
 import { request } from './httpClient.js';
+import { notesService } from './notesService.js';
 
 let currentUser = null;
 
@@ -11,6 +12,7 @@ export const authService = {
   handleUnauthorized() {
     currentUser = null;
     cryptoService.clearEncryptionKey();
+    notesService.clearOfflineCache();
   },
 
   async restoreSession() {
@@ -59,6 +61,18 @@ export const authService = {
     await request('/api/auth/logout', { method: 'POST', skipAuthRedirect: true });
     currentUser = null;
     cryptoService.clearEncryptionKey();
+    notesService.clearOfflineCache();
+  },
+
+  async deleteAccount(currentPassword) {
+    await request('/api/auth/profile', {
+      method: 'DELETE',
+      body: JSON.stringify({ currentPassword }),
+      skipAuthRedirect: true,
+    });
+    currentUser = null;
+    cryptoService.clearEncryptionKey();
+    notesService.clearOfflineCache();
   },
 
   async updateProfile(details) {

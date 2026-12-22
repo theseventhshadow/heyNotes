@@ -4,6 +4,7 @@ import { Router, navigate, setActiveRouter } from './router/router.js';
 import { authService } from './services/authService.js';
 import { setUnauthorizedHandler } from './services/httpClient.js';
 import { getState, setState } from './state/appState.js';
+import { applyTheme, watchSystemTheme } from './utils/theme.js';
 import { HomeView } from './views/HomeView.js';
 import { NotesView } from './views/NotesView.js';
 import { NotFoundView } from './views/NotFoundView.js';
@@ -18,9 +19,12 @@ async function bootstrap() {
   const app = document.querySelector('#app');
   const currentUser = authService.getCurrentUser();
 
-  const initialTheme = currentUser?.theme || getState().theme;
+  const initialTheme = currentUser?.theme || getState().theme || 'system';
   setState({ theme: initialTheme });
-  document.documentElement.dataset.theme = initialTheme;
+  applyTheme(initialTheme);
+  watchSystemTheme(() => {
+    if (getState().theme === 'system') applyTheme('system');
+  });
 
   footerContainer.append(Footer());
 
@@ -69,6 +73,12 @@ async function bootstrap() {
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (nextUrl === currentUrl) return;
     navigate(nextUrl);
+  });
+}
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
 }
 

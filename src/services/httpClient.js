@@ -14,8 +14,12 @@ export async function request(path, options = {}) {
       credentials: 'include',
       headers: { 'Content-Type': 'application/json', ...fetchOptions.headers },
     });
-  } catch {
-    throw new Error('No se pudo conectar con el servidor. Comprueba tu conexión.');
+  } catch (cause) {
+    const error = new Error('No se pudo conectar con el servidor. Comprueba tu conexión.', {
+      cause,
+    });
+    error.isNetworkError = true;
+    throw error;
   }
 
   let data = null;
@@ -32,7 +36,9 @@ export async function request(path, options = {}) {
   }
 
   if (!response.ok) {
-    throw new Error(data?.error || 'No se pudo completar la solicitud.');
+    const error = new Error(data?.error || 'No se pudo completar la solicitud.');
+    error.status = response.status;
+    throw error;
   }
   return data;
 }

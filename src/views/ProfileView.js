@@ -1,6 +1,8 @@
 import { createElement } from '../utils/dom.js';
 import { authService } from '../services/authService.js';
+import { navigate } from '../router/router.js';
 import { getState, setState } from '../state/appState.js';
+import { applyTheme } from '../utils/theme.js';
 
 function createField(label, properties) {
   return createElement(
@@ -134,6 +136,7 @@ export function ProfileView() {
     { name: 'theme', className: 'profile-form__select' },
     createElement('option', { value: 'light' }, 'Modo claro'),
     createElement('option', { value: 'dark' }, 'Modo oscuro'),
+    createElement('option', { value: 'system' }, 'Automático (según sistema)'),
   );
   themeSelect.value = currentUser.theme || getState().theme;
   themeForm.append(
@@ -291,7 +294,7 @@ export function ProfileView() {
       const theme = themeSelect.value;
       await authService.updateTheme(theme);
       setState({ theme });
-      document.documentElement.dataset.theme = theme;
+      applyTheme(theme);
       themeStatus.className = 'profile-status profile-status--success';
       themeStatus.textContent = 'Apariencia guardada.';
     } catch (error) {
@@ -299,6 +302,103 @@ export function ProfileView() {
       themeStatus.textContent = error.message;
     }
   });
+
+  const dangerPanel = createElement('div', {
+    className: 'profile-panel card profile-panel--wide profile-panel--danger',
+  });
+  const deleteAccountButton = createElement(
+    'button',
+    { type: 'button', className: 'danger-button' },
+    'Eliminar mi cuenta',
+  );
+  const deleteDialog = createElement('dialog', {
+    className: 'confirm-dialog',
+    'aria-labelledby': 'delete-account-title',
+    'aria-describedby': 'delete-account-message',
+  });
+  const deleteDialogForm = createElement('form', { className: 'profile-form' });
+  const deletePasswordInput = createElement('input', {
+    name: 'currentPassword',
+    type: 'password',
+    autocomplete: 'current-password',
+    required: 'true',
+  });
+  const deleteStatus = createElement('p', {
+    className: 'profile-status',
+    role: 'status',
+    'aria-live': 'polite',
+  });
+  const cancelDeleteAccountButton = createElement(
+    'button',
+    { type: 'button', className: 'cancel-delete-button' },
+    'Cancelar',
+  );
+  const confirmDeleteAccountButton = createElement(
+    'button',
+    { type: 'submit', className: 'confirm-delete-button' },
+    'Eliminar definitivamente',
+  );
+
+  deleteDialogForm.append(
+    createElement('p', { className: 'eyebrow' }, 'Zona de peligro'),
+    createElement('h2', { id: 'delete-account-title' }, '¿Eliminar tu cuenta?'),
+    createElement(
+      'p',
+      { id: 'delete-account-message', className: 'profile-form__intro' },
+      'Se borrarán tu cuenta, tus sesiones y todas tus notas cifradas de forma permanente.',
+    ),
+    createElement(
+      'label',
+      { className: 'profile-form__field' },
+      'Contraseña actual',
+      deletePasswordInput,
+    ),
+    deleteStatus,
+    createElement(
+      'div',
+      { className: 'dialog-actions' },
+      cancelDeleteAccountButton,
+      confirmDeleteAccountButton,
+    ),
+  );
+  deleteDialog.append(deleteDialogForm);
+
+  deleteAccountButton.addEventListener('click', () => {
+    deleteStatus.textContent = '';
+    deletePasswordInput.value = '';
+    deleteDialog.showModal();
+    cancelDeleteAccountButton.focus();
+  });
+  cancelDeleteAccountButton.addEventListener('click', () => deleteDialog.close());
+  deleteDialog.addEventListener('close', () => {
+    if (document.body.contains(deleteAccountButton)) deleteAccountButton.focus();
+  });
+  deleteDialogForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    deleteStatus.textContent = '';
+    confirmDeleteAccountButton.disabled = true;
+    confirmDeleteAccountButton.textContent = 'Eliminando…';
+    try {
+      await authService.deleteAccount(deletePasswordInput.value);
+      deleteDialog.close();
+      navigate('/', { replace: true });
+    } catch (error) {
+      deleteStatus.textContent = error.message;
+      confirmDeleteAccountButton.disabled = false;
+      confirmDeleteAccountButton.textContent = 'Eliminar definitivamente';
+    }
+  });
+
+  dangerPanel.append(
+    createElement('p', { className: 'eyebrow' }, 'Zona de peligro'),
+    createElement('h2', {}, 'Eliminar cuenta'),
+    createElement(
+      'p',
+      { className: 'profile-form__intro' },
+      'Esta acción elimina tu usuario, sesiones activas y todas tus notas sin posibilidad de recuperación.',
+    ),
+    deleteAccountButton,
+  );
 
   section.append(
     createElement(
@@ -320,7 +420,9 @@ export function ProfileView() {
       createElement('div', { className: 'profile-panel card' }, passwordForm),
       createElement('div', { className: 'profile-panel card profile-panel--wide' }, themeForm),
       sessionsPanel,
+      dangerPanel,
     ),
+    deleteDialog,
   );
   refreshSessions();
   return section;

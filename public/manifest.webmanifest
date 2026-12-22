@@ -1,0 +1,19 @@
+{
+  "name": "heyNotes",
+  "short_name": "heyNotes",
+  "description": "Cuaderno personal de notas con cifrado de extremo a extremo.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ead7b7",
+  "theme_color": "#6f3f26",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

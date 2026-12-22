@@ -3,6 +3,13 @@ import { authService } from '../services/authService.js';
 import { notesService } from '../services/notesService.js';
 import { NoteCard } from '../components/notes/NoteCard.js';
 import { isUnlocked } from '../services/cryptoService.js';
+import {
+  downloadFile,
+  parseImportJson,
+  serializeNotesJson,
+  serializeNotesMarkdown,
+} from '../utils/backup.js';
+import { renderMarkdown, toggleMarkdownCheckbox } from '../utils/markdown.js';
 
 const AUTOSAVE_DELAY_MS = 1200;
 const NOTE_COLORS = [
@@ -90,6 +97,7 @@ export function NotesView({ params = {} } = {}) {
   let dirty = false;
   let autosaveTimer = null;
   let sortMode = 'recent';
+  let previewMode = false;
   let confirmHandler = null;
   let lastDialogTrigger = null;
   const activeCardCache = new Map();
@@ -133,6 +141,41 @@ export function NotesView({ params = {} } = {}) {
     searchInput,
     sortSelect,
   );
+  const offlineBanner = createElement('p', {
+    className: 'notes-offline-banner',
+    role: 'status',
+    'aria-live': 'polite',
+  });
+  offlineBanner.hidden = true;
+  const exportJsonButton = createElement(
+    'button',
+    { type: 'button', className: 'backup-button', title: 'Exportar copia en JSON' },
+    'Exportar JSON',
+  );
+  const exportMdButton = createElement(
+    'button',
+    { type: 'button', className: 'backup-button', title: 'Exportar notas en Markdown' },
+    'Exportar MD',
+  );
+  const importInput = createElement('input', {
+    type: 'file',
+    accept: '.json,application/json',
+    className: 'is-hidden',
+    'aria-label': 'Seleccionar archivo JSON para importar',
+  });
+  const importButton = createElement(
+    'button',
+    { type: 'button', className: 'backup-button', title: 'Importar notas desde JSON' },
+    'Importar',
+  );
+  const backupRow = createElement(
+    'div',
+    { className: 'notes-backup-row' },
+    exportJsonButton,
+    exportMdButton,
+    importButton,
+    importInput,
+  );
   const cardsContainer = createElement('div', { className: 'notes-cards' });
   const listHeader = createElement(
     'div',
@@ -140,7 +183,7 @@ export function NotesView({ params = {} } = {}) {
     createElement('div', {}, headerEyebrow, headerTitle),
     createElement('div', { className: 'notes-list__actions' }, newButton, trashToggleButton),
   );
-  noteList.append(listHeader, controlsRow, listFeedback, cardsContainer);
+  noteList.append(listHeader, controlsRow, backupRow, offlineBanner, listFeedback, cardsContainer);
 
   // Editor
   const editorColumn = createElement('div', { className: 'note-editor-column' });
@@ -153,10 +196,48 @@ export function NotesView({ params = {} } = {}) {
   });
   const contentInput = createElement('textarea', {
     className: 'note-content-input',
-    placeholder: 'Escribe aquí tus ideas...',
+    placeholder: 'Escribe aquí tus ideas... (admite Markdown básico)',
     'aria-label': 'Contenido de la nota',
     rows: '14',
   });
+  const previewContainer = createElement('div', {
+    className: 'note-preview is-hidden',
+    'aria-label': 'Vista previa de la nota',
+  });
+  const boldButton = createElement(
+    'button',
+    { type: 'button', className: 'format-button', title: 'Negrita' },
+    'B',
+  );
+  const italicButton = createElement(
+    'button',
+    { type: 'button', className: 'format-button format-button--italic', title: 'Cursiva' },
+    'I',
+  );
+  const listButton = createElement(
+    'button',
+    { type: 'button', className: 'format-button', title: 'Lista' },
+    '• Lista',
+  );
+  const taskButton = createElement(
+    'button',
+    { type: 'button', className: 'format-button', title: 'Casilla de tarea' },
+    '☑ Tarea',
+  );
+  const previewToggleButton = createElement(
+    'button',
+    { type: 'button', className: 'format-button format-button--toggle', 'aria-pressed': 'false' },
+    'Vista previa',
+  );
+  const formatToolbar = createElement(
+    'div',
+    { className: 'note-format-toolbar', role: 'toolbar', 'aria-label': 'Formato de texto' },
+    boldButton,
+    italicButton,
+    listButton,
+    taskButton,
+    previewToggleButton,
+  );
   const tagsInput = createElement('input', {
     className: 'note-tags-input',
     type: 'text',
@@ -275,6 +356,61 @@ export function NotesView({ params = {} } = {}) {
     saveButton.textContent = note ? 'Actualizar nota' : 'Guardar nota';
     deleteButton.disabled = !note || busy;
     dirty = false;
+    if (previewMode) renderPreview();
+  }
+
+  function updateOfflineBanner({ offline = false, pending = 0 } = {}) {
+    if (!offline && pending === 0) {
+      offlineBanner.hidden = true;
+      offlineBanner.textContent = '';
+      return;
+    }
+    offlineBanner.hidden = false;
+    offlineBanner.textContent = offline
+      ? `Sin conexión${pending ? ` (${pending} cambio${pending === 1 ? '' : 's'} pendiente${pending === 1 ? '' : 's'})` : ''}. Los cambios se sincronizarán al volver.`
+      : `${pending} cambio${pending === 1 ? '' : 's'} pendiente${pending === 1 ? '' : 's'} de sincronizar.`;
+  }
+
+  function renderPreview() {
+    previewContainer.replaceChildren(
+      renderMarkdown(contentInput.value, {
+        onToggleCheckbox: (lineIndex, checked) => {
+          contentInput.value = toggleMarkdownCheckbox(contentInput.value, lineIndex, checked);
+          markDirty();
+          renderPreview();
+        },
+      }),
+    );
+  }
+
+  function setPreviewMode(next) {
+    previewMode = next;
+    previewToggleButton.setAttribute('aria-pressed', String(previewMode));
+    previewToggleButton.textContent = previewMode ? 'Editar' : 'Vista previa';
+    contentInput.classList.toggle('is-hidden', previewMode);
+    previewContainer.classList.toggle('is-hidden', !previewMode);
+    if (previewMode) renderPreview();
+  }
+
+  function wrapSelection(prefix, suffix = prefix) {
+    if (previewMode) setPreviewMode(false);
+    const start = contentInput.selectionStart ?? contentInput.value.length;
+    const end = contentInput.selectionEnd ?? start;
+    const selected = contentInput.value.slice(start, end) || 'texto';
+    contentInput.setRangeText(`${prefix}${selected}${suffix}`, start, end, 'select');
+    contentInput.focus();
+    markDirty();
+  }
+
+  function insertLinePrefix(prefix) {
+    if (previewMode) setPreviewMode(false);
+    const pos = contentInput.selectionStart ?? contentInput.value.length;
+    const before = contentInput.value.slice(0, pos);
+    const needsNewline = before.length > 0 && !before.endsWith('\n');
+    const insertion = `${needsNewline ? '\n' : ''}${prefix}`;
+    contentInput.setRangeText(insertion, pos, pos, 'end');
+    contentInput.focus();
+    markDirty();
   }
 
   function markDirty() {
@@ -653,6 +789,57 @@ export function NotesView({ params = {} } = {}) {
   });
 
   // Editor events
+  boldButton.addEventListener('click', () => wrapSelection('**'));
+  italicButton.addEventListener('click', () => wrapSelection('*'));
+  listButton.addEventListener('click', () => insertLinePrefix('- '));
+  taskButton.addEventListener('click', () => insertLinePrefix('- [ ] '));
+  previewToggleButton.addEventListener('click', () => setPreviewMode(!previewMode));
+
+  exportJsonButton.addEventListener('click', () => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadFile(
+      `heynotes-backup-${stamp}.json`,
+      serializeNotesJson(notes),
+      'application/json;charset=utf-8',
+    );
+    setFeedback('Copia JSON exportada.');
+  });
+  exportMdButton.addEventListener('click', () => {
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadFile(
+      `heynotes-backup-${stamp}.md`,
+      serializeNotesMarkdown(notes),
+      'text/markdown;charset=utf-8',
+    );
+    setFeedback('Notas exportadas en Markdown.');
+  });
+  importButton.addEventListener('click', () => {
+    if (busy) return;
+    importInput.click();
+  });
+  importInput.addEventListener('change', async () => {
+    const file = importInput.files?.[0];
+    importInput.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const imported = parseImportJson(text);
+      setSaving(true, 'Importando…');
+      let count = 0;
+      for (const item of imported) {
+        const created = await notesService.create(item);
+        notes.unshift(created);
+        count += 1;
+      }
+      setFeedback(`Se importaron ${count} nota${count === 1 ? '' : 's'}.`);
+      renderList();
+    } catch (error) {
+      setFeedback(error?.message || 'No se pudo importar el archivo.');
+    } finally {
+      setSaving(false);
+    }
+  });
+
   [titleInput, contentInput, tagsInput].forEach((input) =>
     input.addEventListener('input', markDirty),
   );
@@ -705,10 +892,39 @@ export function NotesView({ params = {} } = {}) {
   }
   window.addEventListener('beforeunload', handleBeforeUnload);
 
+  async function handleOnline() {
+    if (!document.body.contains(section)) {
+      window.removeEventListener('online', handleOnline);
+      return;
+    }
+    const { synced, remaining } = await notesService.syncPending();
+    if (synced > 0) {
+      try {
+        const status = await notesService.getAllWithStatus();
+        notes = status.notes;
+        updateOfflineBanner(status);
+        setFeedback(
+          `Sincronizado${synced === 1 ? '' : 's'} ${synced} cambio${synced === 1 ? '' : 's'}.`,
+        );
+        renderList();
+      } catch {
+        updateOfflineBanner({ offline: false, pending: remaining });
+      }
+    } else {
+      updateOfflineBanner({ offline: false, pending: remaining });
+    }
+  }
+  window.addEventListener('online', handleOnline);
+
   // Initial load
   (async () => {
     try {
-      notes = await notesService.getAll();
+      if (navigator.onLine) {
+        await notesService.syncPending();
+      }
+      const status = await notesService.getAllWithStatus();
+      notes = status.notes;
+      updateOfflineBanner(status);
       if (params.id) {
         const match = notes.find((note) => note.id === params.id);
         if (match) {
@@ -747,8 +963,10 @@ export function NotesView({ params = {} } = {}) {
       feedback,
     ),
     metaRow,
+    formatToolbar,
     titleInput,
     contentInput,
+    previewContainer,
   );
   confirmDialog.append(
     createElement('p', { className: 'eyebrow' }, 'Confirmar'),

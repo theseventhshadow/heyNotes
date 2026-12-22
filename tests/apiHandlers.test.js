@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import { ObjectId } from 'mongodb';
 import { sendError, sendMethodNotAllowed, sendServerError } from '../api/_lib/http.js';
 import { enforceSameOrigin, isSameOrigin } from '../api/_lib/security.js';
@@ -175,6 +176,7 @@ globalThis.__heyNotesMongo = {
 
 const { default: meHandler } = await import('../api/auth/me.js');
 const { default: logoutHandler } = await import('../api/auth/logout.js');
+const { default: profileHandler } = await import('../api/auth/profile.js');
 const { default: sessionsHandler } = await import('../api/auth/sessions.js');
 const { default: notesIndexHandler } = await import('../api/notes/index.js');
 const { default: noteByIdHandler } = await import('../api/notes/[id].js');
@@ -376,4 +378,47 @@ test('api/notes/index y [id] cubren CRUD, validaciones y papelera', async () => 
   const badIdRes = createFakeRes();
   await noteByIdHandler({ method: 'DELETE', headers, query: { id: 'no-es-objectid' } }, badIdRes);
   assert.equal(badIdRes.statusCode, 400);
+});
+
+test('api/auth/profile acepta tema system y elimina cuenta con contraseña válida', async () => {
+  resetDb();
+  const { userId, cookie } = seedAuthenticatedUser(fakeDb);
+  const passwordHash = await bcrypt.hash('ClaveSegura123', 4);
+  await fakeDb.collection('users').findOneAndUpdate({ _id: userId }, { $set: { passwordHash } });
+  await fakeDb.collection('notes').insertOne({
+    userId,
+    title: 'iv.t',
+    content: 'iv.c',
+    encryptionVersion: 1,
+    deletedAt: null,
+  });
+
+  const headers = { cookie, origin: 'https://app.test', host: 'app.test' };
+
+  const themeRes = createFakeRes();
+  await profileHandler(
+    { method: 'PATCH', headers, body: { action: 'theme', theme: 'system' } },
+    themeRes,
+  );
+  assert.equal(themeRes.statusCode, 200);
+  assert.equal(themeRes.body.user.theme, 'system');
+
+  const wrongPassRes = createFakeRes();
+  await profileHandler(
+    { method: 'DELETE', headers, body: { currentPassword: 'incorrecta' } },
+    wrongPassRes,
+  );
+  assert.equal(wrongPassRes.statusCode, 401);
+  assert.equal(fakeDb.collections.get('users').length, 1);
+
+  const deleteRes = createFakeRes();
+  await profileHandler(
+    { method: 'DELETE', headers, body: { currentPassword: 'ClaveSegura123' } },
+    deleteRes,
+  );
+  assert.equal(deleteRes.statusCode, 204);
+  assert.match(deleteRes.getHeader('set-cookie'), /Max-Age=0/);
+  assert.equal(fakeDb.collections.get('users').length, 0);
+  assert.equal(fakeDb.collections.get('notes').length, 0);
+  assert.equal(fakeDb.collections.get('sessions').length, 0);
 });

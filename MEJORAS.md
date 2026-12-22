@@ -32,11 +32,11 @@ Listado de mejoras agrupadas por tipo, basado en una revisión del código actua
 - [x] **Notas favoritas/fijadas** y orden configurable (más recientes, título A-Z, favoritas primero).
 - [x] **Autoguardado** con debounce (1,2 s) para notas con título, aviso de cambios sin guardar y `beforeunload` si quedan cambios pendientes; guardado automático antes de cambiar de nota.
 - [x] **Papelera con restaurar**: borrado suave (`deletedAt`), vista de papelera, restaurar y eliminar definitivamente (con confirmación).
-- [ ] **Exportar / importar notas** (JSON o Markdown, cifrado) para backup.
-- [ ] **Markdown o formato básico** en el contenido (negritas, listas, checkboxes).
-- [ ] **PWA / modo offline** con caché local y sincronización.
-- [ ] **Eliminación de cuenta** y de todos sus datos.
-- [ ] **Tema automático** según `prefers-color-scheme`.
+- [x] **Exportar / importar notas** (JSON o Markdown) para backup desde `NotesView` (`src/utils/backup.js`); al importar, las notas se cifran en cliente antes de enviarse al servidor.
+- [x] **Markdown o formato básico** en el contenido (títulos, negritas, cursivas, código, citas, listas, enlaces seguros y checkboxes interactivos) con renderizador DOM sin `innerHTML`, barra de formato y vista previa (`src/utils/markdown.js`).
+- [x] **PWA / modo offline** con manifest (`public/manifest.webmanifest`), service worker para app shell (`public/sw.js`), caché local **cifrada** y cola de sincronización al reconectar (`src/services/notesService.js`).
+- [x] **Eliminación de cuenta** y de todos sus datos (`DELETE /api/auth/profile` verificando contraseña actual + diálogo de confirmación en `ProfileView`).
+- [x] **Tema automático** según `prefers-color-scheme` (`src/utils/theme.js`, selector en `ProfileView`, ciclo Claro/Oscuro/Auto en `Navbar` y soporte `'system'` en `api/auth/profile.js`).
 - [ ] **Adjuntos / imágenes** (cifrados igual que el texto), si se desea ampliar el alcance.
 
 ---

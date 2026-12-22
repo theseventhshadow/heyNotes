@@ -2,6 +2,14 @@ import { createElement } from '../../utils/dom.js';
 import { authService } from '../../services/authService.js';
 import { navigate } from '../../router/router.js';
 import { getState, setState } from '../../state/appState.js';
+import { applyTheme } from '../../utils/theme.js';
+
+const THEME_CYCLE = ['light', 'dark', 'system'];
+const THEME_LABELS = {
+  light: 'Tema: Claro',
+  dark: 'Tema: Oscuro',
+  system: 'Tema: Auto',
+};
 
 export function Navbar() {
   const currentUser = authService.getCurrentUser();
@@ -9,19 +17,22 @@ export function Navbar() {
   const actions = [themeButton];
 
   function updateThemeButton(theme) {
-    themeButton.textContent = theme === 'dark' ? 'Modo claro' : 'Modo oscuro';
+    const nextIndex = (THEME_CYCLE.indexOf(theme) + 1) % THEME_CYCLE.length;
+    const nextTheme = THEME_CYCLE[nextIndex];
+    themeButton.textContent = THEME_LABELS[theme] || THEME_LABELS.system;
     themeButton.setAttribute(
       'aria-label',
-      `Cambiar a ${theme === 'dark' ? 'modo claro' : 'modo oscuro'}`,
+      `Cambiar tema (siguiente: ${THEME_LABELS[nextTheme].replace('Tema: ', '')})`,
     );
   }
 
   updateThemeButton(getState().theme);
   themeButton.addEventListener('click', async () => {
     const previousTheme = getState().theme;
-    const nextTheme = getState().theme === 'dark' ? 'light' : 'dark';
+    const nextIndex = (THEME_CYCLE.indexOf(previousTheme) + 1) % THEME_CYCLE.length;
+    const nextTheme = THEME_CYCLE[nextIndex];
     setState({ theme: nextTheme });
-    document.documentElement.dataset.theme = nextTheme;
+    applyTheme(nextTheme);
     updateThemeButton(nextTheme);
 
     if (!authService.getCurrentUser()) return;
@@ -29,7 +40,7 @@ export function Navbar() {
       await authService.updateTheme(nextTheme);
     } catch {
       setState({ theme: previousTheme });
-      document.documentElement.dataset.theme = previousTheme;
+      applyTheme(previousTheme);
       updateThemeButton(previousTheme);
     }
   });
