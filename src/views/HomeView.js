@@ -1,5 +1,6 @@
 import { createElement } from '../utils/dom.js';
 import { authService } from '../services/authService.js';
+import { navigate } from '../router/router.js';
 
 export function HomeView() {
   const currentUser = authService.getCurrentUser();
@@ -26,7 +27,7 @@ function createAuthHome() {
   const formPanel = createElement('div', { className: 'welcome-panel' });
   const form = createElement('form', { className: 'auth-form' });
   const modeButton = createElement('button', { type: 'button', className: 'auth-switch' });
-  const status = createElement('p', { className: 'auth-status', role: 'status' });
+  const status = createElement('p', { className: 'auth-status', role: 'status', 'aria-live': 'polite' });
 
   function renderForm() {
     const isLogin = mode === 'login';
@@ -68,9 +69,7 @@ function createAuthHome() {
       } else {
         await authService.register(credentials);
       }
-      document.querySelector('#app').classList.remove('landing-shell');
-      window.history.pushState({}, '', '/notes');
-      window.dispatchEvent(new PopStateEvent('popstate'));
+      navigate('/notes', { replace: true });
     } catch (error) {
       status.textContent = error.message;
     }

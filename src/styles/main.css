@@ -77,6 +77,8 @@ body {
   background: transparent;
   font-family: inherit;
   font-size: 0.82rem;
+  text-decoration: none;
+  cursor: pointer;
 }
 
 .navbar__action:hover {

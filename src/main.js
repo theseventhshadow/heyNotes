@@ -1,6 +1,6 @@
 import { Navbar } from './components/navbar/Navbar.js';
 import { Footer } from './components/footer/Footer.js';
-import { Router } from './router/router.js';
+import { Router, navigate, setActiveRouter } from './router/router.js';
 import { authService } from './services/authService.js';
 import { getState, setState } from './state/appState.js';
 import { HomeView } from './views/HomeView.js';
@@ -17,17 +17,16 @@ async function bootstrap() {
   const app = document.querySelector('#app');
   const currentUser = authService.getCurrentUser();
 
-  app.classList.toggle('landing-shell', !currentUser);
   const initialTheme = currentUser?.theme || getState().theme;
   setState({ theme: initialTheme });
   document.documentElement.dataset.theme = initialTheme;
 
-  if (currentUser && window.location.pathname === '/') {
-    window.history.replaceState({}, '', '/notes');
-  }
-
-  navbarContainer.append(Navbar());
   footerContainer.append(Footer());
+
+  function renderNavbar() {
+    navbarContainer.replaceChildren(Navbar());
+    app.classList.toggle('landing-shell', !authService.getCurrentUser());
+  }
 
   const router = new Router({
     outlet: routerOutlet,
@@ -37,18 +36,32 @@ async function bootstrap() {
       '/profile': ProfileView,
       '/404': NotFoundView,
     },
+    guards: {
+      '/': () => (authService.getCurrentUser() ? '/notes' : null),
+      '/notes': () => (authService.getCurrentUser() ? null : '/'),
+      '/profile': () => (authService.getCurrentUser() ? null : '/'),
+    },
+    onRender: renderNavbar,
   });
-
+  setActiveRouter(router);
   router.init();
 
   document.addEventListener('click', (event) => {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+
     const link = event.target.closest('a');
-    if (!link || link.origin !== window.location.origin || link.target === '_blank') {
-      return;
-    }
+    if (!link) return;
+    if (link.target && link.target !== '_self') return;
+    if (link.hasAttribute('download')) return;
+    if (link.origin !== window.location.origin) return;
+    if (link.pathname.startsWith('/api/')) return;
 
     event.preventDefault();
-    router.navigate(link.pathname);
+    const nextUrl = `${link.pathname}${link.search}${link.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (nextUrl === currentUrl) return;
+    navigate(nextUrl);
   });
 }
 

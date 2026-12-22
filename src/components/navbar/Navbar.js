@@ -1,12 +1,12 @@
 import { createElement } from '../../utils/dom.js';
 import { authService } from '../../services/authService.js';
+import { navigate } from '../../router/router.js';
 import { getState, setState } from '../../state/appState.js';
 
 export function Navbar() {
   const currentUser = authService.getCurrentUser();
   const themeButton = createElement('button', { type: 'button', className: 'navbar__action' });
-  const profileButton = createElement('button', { type: 'button', className: 'navbar__action' }, 'Perfil');
-  const logoutButton = createElement('button', { type: 'button', className: 'navbar__action navbar__action--danger' }, 'Cerrar sesión');
+  const actions = [themeButton];
 
   function updateThemeButton(theme) {
     themeButton.textContent = theme === 'dark' ? 'Modo claro' : 'Modo oscuro';
@@ -21,6 +21,7 @@ export function Navbar() {
     document.documentElement.dataset.theme = nextTheme;
     updateThemeButton(nextTheme);
 
+    if (!authService.getCurrentUser()) return;
     try {
       await authService.updateTheme(nextTheme);
     } catch {
@@ -30,16 +31,32 @@ export function Navbar() {
     }
   });
 
-  profileButton.addEventListener('click', () => window.location.assign('/profile'));
-  logoutButton.addEventListener('click', async () => {
-    await authService.logout();
-    window.location.assign('/');
-  });
+  if (currentUser) {
+    const profileLink = createElement('a', {
+      href: '/profile', className: 'navbar__action',
+    }, 'Perfil');
+    const logoutButton = createElement(
+      'button',
+      { type: 'button', className: 'navbar__action navbar__action--danger' },
+      'Cerrar sesión',
+    );
+
+    logoutButton.addEventListener('click', async () => {
+      logoutButton.disabled = true;
+      try {
+        await authService.logout();
+      } finally {
+        navigate('/', { replace: true });
+      }
+    });
+
+    actions.push(profileLink, logoutButton);
+  }
 
   return createElement(
     'nav',
-    { className: 'navbar card' },
-    createElement('span', { className: 'navbar__brand' }, 'heyNotes'),
-    createElement('div', { className: 'navbar__actions' }, themeButton, profileButton, logoutButton),
+    { className: 'navbar card', 'aria-label': 'Navegación principal' },
+    createElement('a', { href: currentUser ? '/notes' : '/', className: 'navbar__brand' }, 'heyNotes'),
+    createElement('div', { className: 'navbar__actions' }, ...actions),
   );
 }

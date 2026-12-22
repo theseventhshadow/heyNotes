@@ -43,16 +43,16 @@ Listado de mejoras agrupadas por tipo, basado en una revisión del código actua
 
 ## 3. UX / UI
 
-- [ ] **Manejo de errores en `NotesView`**: los handlers de guardar, eliminar y `getAll()` no tienen `try/catch`; un fallo de red deja promesas rechazadas sin feedback.
-- [ ] **Estados de carga** (spinner/skeleton) mientras se descifran las notas, y mejorar el estado vacío.
-- [ ] **Diseño responsive/móvil**: el layout de dos columnas de `notes-workspace` está pensado para escritorio.
-- [ ] **Navegación sin recarga completa**: `Navbar` y `HomeView` usan `window.location.assign` / `pushState` manual; usar el router. El navbar tampoco se re-renderiza al cambiar de sesión.
-- [ ] **Mejorar el router**:
-  - Soporte de query strings, hash y rutas dinámicas.
-  - Respetar Ctrl/Cmd+click, botón central y `download` en el handler global de enlaces (`src/main.js` hace `preventDefault` siempre).
-  - Guardas de ruta: `/notes` y `/profile` sin sesión deberían redirigir a login en lugar de renderizar un mensaje.
-- [ ] **Accesibilidad**: `aria-live` en estados, foco en diálogos, contraste, navegación por teclado, `prefers-reduced-motion`.
-- [ ] **Corregir feedback tras eliminar**: `startNewNote()` borra el mensaje "Nota eliminada." inmediatamente después de mostrarlo.
+- [x] **Manejo de errores en `NotesView`**: `try/catch` en cargar, guardar y eliminar con feedback al usuario y botones deshabilitados mientras hay una operación en curso.
+- [x] **Estados de carga** en `NotesView` ("Cargando notas…", "Guardando…", "Desbloqueando…") y estado vacío conservado.
+- [x] **Diseño responsive/móvil**: verificado; `main.css` ya incluye media query a 720px para navbar, welcome, notas y perfil.
+- [x] **Navegación sin recarga completa**: `Navbar` y `HomeView` usan el router (`navigate`); el navbar se re-renderiza en cada navegación y muestra Perfil/Cerrar sesión solo con sesión activa.
+- [x] **Mejorar el router**:
+  - Query strings y hash preservados al navegar; rutas dinámicas pendientes (hoy son estáticas).
+  - Respetar Ctrl/Cmd/Shift/Alt+click, botón central, `target` y `download` en el handler global de enlaces.
+  - Guardas de ruta: `/` redirige a `/notes` con sesión; `/notes` y `/profile` redirigen a `/` sin sesión.
+- [ ] **Accesibilidad**: en progreso (`aria-live` en estados, `aria-label` en diálogo y navbar); falta auditoría de contraste, foco y `prefers-reduced-motion`.
+- [x] **Corregir feedback tras eliminar**: `startNewNote({ keepFeedback: true })` conserva el mensaje "Nota eliminada.".
 - [ ] **Confirmación de contraseña y medidor de fuerza** en el registro.
 
 ---

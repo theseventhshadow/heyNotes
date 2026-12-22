@@ -7,28 +7,33 @@ import { isUnlocked } from '../services/cryptoService.js';
 function createUnlockView() {
   const section = createElement('section', { className: 'unlock-view' });
   const form = createElement('form', { className: 'auth-form unlock-panel' });
-  const status = createElement('p', { className: 'auth-status', role: 'status' });
+  const status = createElement('p', { className: 'auth-status', role: 'status', 'aria-live': 'polite' });
   const password = createElement('input', {
     name: 'password', type: 'password', autocomplete: 'current-password', required: 'true',
   });
+  const submitButton = createElement('button', { type: 'submit', className: 'auth-submit' }, 'Desbloquear');
 
   form.append(
     createElement('p', { className: 'eyebrow' }, 'Notas protegidas'),
     createElement('h1', {}, 'Desbloquea tus notas'),
     createElement('p', { className: 'form-intro' }, 'Introduce tu contraseña para descifrarlas en este dispositivo.'),
     createElement('label', { className: 'form-field' }, 'Contraseña', password),
-    createElement('button', { type: 'submit', className: 'auth-submit' }, 'Desbloquear'),
+    submitButton,
     status,
   );
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     status.textContent = '';
+    submitButton.disabled = true;
+    submitButton.textContent = 'Desbloqueando…';
     try {
       await authService.unlockEncryption(password.value);
       section.replaceWith(NotesView());
-    } catch {
-      status.textContent = 'No se pudieron desbloquear las notas. Comprueba tu contraseña.';
+    } catch (error) {
+      status.textContent = error?.message || 'No se pudieron desbloquear las notas. Comprueba tu contraseña.';
+      submitButton.disabled = false;
+      submitButton.textContent = 'Desbloquear';
     }
   });
 
@@ -52,6 +57,8 @@ export function NotesView() {
   const section = createElement('section', { className: 'notes-workspace' });
   const notes = [];
   let selectedNote = null;
+  let loading = true;
+  let busy = false;
   const noteList = createElement('div', { className: 'notes-list' });
   const editor = createElement('section', { className: 'note-paper' });
   const titleInput = createElement('input', {
@@ -65,8 +72,10 @@ export function NotesView() {
     type: 'button', className: 'delete-note-button', disabled: 'true',
   }, 'Eliminar nota');
   const newButton = createElement('button', { type: 'button', className: 'new-note-button' }, '+ Nueva nota');
-  const feedback = createElement('span', { className: 'note-feedback', role: 'status' });
-  const confirmDialog = createElement('dialog', { className: 'confirm-dialog' });
+  const feedback = createElement('span', {
+    className: 'note-feedback', role: 'status', 'aria-live': 'polite',
+  });
+  const confirmDialog = createElement('dialog', { className: 'confirm-dialog', 'aria-label': 'Confirmar borrado' });
   const cancelDeleteButton = createElement('button', {
     type: 'button', className: 'cancel-delete-button',
   }, 'Cancelar');
@@ -74,22 +83,35 @@ export function NotesView() {
     type: 'button', className: 'confirm-delete-button',
   }, 'Sí, eliminar');
 
+  function setFeedback(message) {
+    feedback.textContent = message;
+  }
+
+  function setSaving(isSaving, label) {
+    busy = isSaving;
+    saveButton.disabled = isSaving;
+    newButton.disabled = isSaving;
+    deleteButton.disabled = isSaving || !selectedNote;
+    saveButton.textContent = isSaving ? label : (selectedNote ? 'Actualizar nota' : 'Guardar nota');
+  }
+
   function selectNote(note) {
     selectedNote = note;
     titleInput.value = note.title;
     contentInput.value = note.content;
     saveButton.textContent = 'Actualizar nota';
     deleteButton.disabled = false;
+    setFeedback('');
     renderList();
   }
 
-  function startNewNote() {
+  function startNewNote({ keepFeedback = false } = {}) {
     selectedNote = null;
     titleInput.value = '';
     contentInput.value = '';
     saveButton.textContent = 'Guardar nota';
     deleteButton.disabled = true;
-    feedback.textContent = '';
+    if (!keepFeedback) setFeedback('');
     renderList();
     titleInput.focus();
   }
@@ -105,6 +127,11 @@ export function NotesView() {
       ),
     );
 
+    if (loading) {
+      noteList.append(createElement('p', { className: 'empty-notes' }, 'Cargando notas…'));
+      return;
+    }
+
     if (notes.length === 0) {
       noteList.append(createElement('p', { className: 'empty-notes' }, 'Tus notas aparecerán aquí.'));
       return;
@@ -115,65 +142,86 @@ export function NotesView() {
     ));
   }
 
-  newButton.addEventListener('click', startNewNote);
+  newButton.addEventListener('click', () => {
+    if (busy) return;
+    startNewNote();
+  });
+
   saveButton.addEventListener('click', async () => {
+    if (busy) return;
     const title = titleInput.value.trim();
     const content = contentInput.value.trim();
     if (!title) {
-      feedback.textContent = 'Escribe un título para guardar la nota.';
+      setFeedback('Escribe un título para guardar la nota.');
       titleInput.focus();
       return;
     }
 
-    if (selectedNote) {
-      if (selectedNote.title === title && (selectedNote.content || '') === content) {
-        feedback.textContent = 'No hay cambios para guardar.';
-        return;
-      }
-
-      const updatedAt = new Date().toISOString();
-      await notesService.update(selectedNote.id, {
-        title, content, updatedAt,
-      });
-      selectedNote = { ...selectedNote, title, content, updatedAt };
-      const noteIndex = notes.findIndex((note) => note.id === selectedNote.id);
-      notes[noteIndex] = selectedNote;
-      feedback.textContent = 'Nota actualizada.';
-    } else {
-      const note = await notesService.create({ title, content });
-      notes.unshift(note);
-      selectedNote = note;
-      saveButton.textContent = 'Actualizar nota';
-      feedback.textContent = 'Nota guardada.';
+    if (selectedNote && selectedNote.title === title && (selectedNote.content || '') === content) {
+      setFeedback('No hay cambios para guardar.');
+      return;
     }
-    renderList();
+
+    setSaving(true, 'Guardando…');
+    try {
+      if (selectedNote) {
+        const updatedAt = new Date().toISOString();
+        await notesService.update(selectedNote.id, { title, content, updatedAt });
+        selectedNote = { ...selectedNote, title, content, updatedAt };
+        const noteIndex = notes.findIndex((note) => note.id === selectedNote.id);
+        if (noteIndex !== -1) notes[noteIndex] = selectedNote;
+        setFeedback('Nota actualizada.');
+      } else {
+        const note = await notesService.create({ title, content });
+        notes.unshift(note);
+        selectedNote = note;
+        setFeedback('Nota guardada.');
+      }
+    } catch (error) {
+      setFeedback(error?.message || 'No se pudo guardar la nota.');
+    } finally {
+      setSaving(false);
+      renderList();
+    }
   });
 
   deleteButton.addEventListener('click', () => {
-    if (selectedNote) {
+    if (selectedNote && !busy) {
       confirmDialog.showModal();
     }
   });
 
   cancelDeleteButton.addEventListener('click', () => confirmDialog.close());
   confirmDeleteButton.addEventListener('click', async () => {
-    if (!selectedNote) {
-      return;
+    if (!selectedNote || busy) return;
+
+    confirmDeleteButton.disabled = true;
+    try {
+      await notesService.delete(selectedNote.id);
+      const noteIndex = notes.findIndex((note) => note.id === selectedNote.id);
+      if (noteIndex !== -1) notes.splice(noteIndex, 1);
+      confirmDialog.close();
+      startNewNote({ keepFeedback: true });
+      setFeedback('Nota eliminada.');
+    } catch (error) {
+      confirmDialog.close();
+      setFeedback(error?.message || 'No se pudo eliminar la nota.');
+    } finally {
+      confirmDeleteButton.disabled = false;
     }
-
-    await notesService.delete(selectedNote.id);
-    const deletedNoteId = selectedNote.id;
-    const noteIndex = notes.findIndex((note) => note.id === deletedNoteId);
-    notes.splice(noteIndex, 1);
-    confirmDialog.close();
-    startNewNote();
-    feedback.textContent = 'Nota eliminada.';
   });
 
-  notesService.getAll().then((savedNotes) => {
-    notes.push(...savedNotes);
-    renderList();
-  });
+  (async () => {
+    try {
+      const savedNotes = await notesService.getAll();
+      notes.push(...savedNotes);
+    } catch (error) {
+      setFeedback(error?.message || 'No se pudieron cargar las notas.');
+    } finally {
+      loading = false;
+      renderList();
+    }
+  })();
 
   const editorColumn = createElement('div', { className: 'note-editor-column' });
   const editorToolbar = createElement('div', { className: 'note-editor-toolbar' },
@@ -197,5 +245,6 @@ export function NotesView() {
   );
   editorColumn.append(editorToolbar, editor);
   section.append(noteList, editorColumn, confirmDialog);
+  renderList();
   return section;
 }
