@@ -27,19 +27,17 @@ export function ProfileView() {
   const themeStatus = createElement('p', { className: 'profile-status', role: 'status' });
 
   detailsForm.append(
-    createElement('p', { className: 'eyebrow' }, 'Datos personales'),
-    createElement('h2', {}, 'Tu identidad'),
+    createElement('p', { className: 'eyebrow' }, 'Datos de acceso'),
+    createElement('h2', {}, 'Tu usuario'),
     createElement('p', { className: 'profile-form__intro' }, 'Confirma tu contraseña actual para guardar estos cambios.'),
     createField('Nombre de usuario', {
-      name: 'name', type: 'text', autocomplete: 'name', required: 'true', value: currentUser.name,
-    }),
-    createField('Correo electrónico', {
-      name: 'email', type: 'email', autocomplete: 'email', required: 'true', value: currentUser.email,
+      name: 'username', type: 'text', autocomplete: 'username', required: 'true',
+      minlength: '3', maxlength: '30', value: currentUser.username,
     }),
     createField('Contraseña actual', {
       name: 'currentPassword', type: 'password', autocomplete: 'current-password', required: 'true',
     }),
-    createElement('button', { type: 'submit', className: 'profile-form__submit' }, 'Guardar datos'),
+    createElement('button', { type: 'submit', className: 'profile-form__submit' }, 'Guardar usuario'),
     detailsStatus,
   );
 
@@ -83,8 +81,8 @@ export function ProfileView() {
       const user = await authService.updateProfile(values);
       detailsForm.elements.currentPassword.value = '';
       detailsStatus.className = 'profile-status profile-status--success';
-      detailsStatus.textContent = 'Datos actualizados.';
-      section.querySelector('.profile-view__heading h1').textContent = `Perfil de ${user.name}`;
+      detailsStatus.textContent = 'Usuario actualizado.';
+      section.querySelector('.profile-view__heading h1').textContent = `Perfil de ${user.username}`;
     } catch (error) {
       detailsStatus.className = 'profile-status';
       detailsStatus.textContent = error.message;
@@ -128,7 +126,7 @@ export function ProfileView() {
     createElement('div', { className: 'profile-view__heading' },
       createElement('div', {},
         createElement('p', { className: 'eyebrow' }, 'Cuenta'),
-        createElement('h1', {}, `Perfil de ${currentUser.name}`),
+        createElement('h1', {}, `Perfil de ${currentUser.username}`),
         createElement('p', {}, 'Mantén tus datos al día y protege el acceso a tus notas.'),
       ),
       createElement('a', { href: '/notes', className: 'button-link' }, 'Volver a mis notas'),

@@ -64,7 +64,7 @@ export const authService = {
   async updateProfile(details) {
     const data = await request('/api/auth/profile', {
       method: 'PATCH',
-      body: JSON.stringify({ action: 'details', ...details }),
+      body: JSON.stringify({ action: 'username', ...details }),
     });
     currentUser = data.user;
     return currentUser;
@@ -91,18 +91,28 @@ export const authService = {
   },
 
   async unlockEncryption(password) {
-    const encryptionMetadata = await cryptoService.unlockEncryption(password, currentUser);
-    if (currentUser.encryptedDataKey) return currentUser;
+    if (currentUser?.encryptedDataKey) {
+      await cryptoService.unlockEncryption(password, currentUser);
+      return currentUser;
+    }
 
-    const data = await request('/api/auth/profile', {
-      method: 'PATCH',
-      body: JSON.stringify({
-        action: 'encryption-init',
-        currentPassword: password,
-        ...encryptionMetadata,
-      }),
-    });
-    currentUser = data.user;
+    let encryptionMetadata;
+    try {
+      encryptionMetadata = await cryptoService.createEncryptionMetadata(password);
+      const data = await request('/api/auth/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          action: 'encryption-init',
+          currentPassword: password,
+          ...encryptionMetadata,
+        }),
+      });
+      currentUser = data.user;
+    } catch (error) {
+      cryptoService.clearEncryptionKey();
+      throw error;
+    }
+
     if (currentUser.encryptedDataKey !== encryptionMetadata.encryptedDataKey) {
       cryptoService.clearEncryptionKey();
       await cryptoService.unlockEncryption(password, currentUser);

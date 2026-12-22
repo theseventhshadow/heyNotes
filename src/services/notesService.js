@@ -39,9 +39,18 @@ async function migrateLegacyNote(note) {
 export const notesService = {
   async getAll() {
     const data = await request('/api/notes');
-    return Promise.all(data.notes.map((note) => (
+    const results = await Promise.allSettled(data.notes.map((note) => (
       note.encryptionVersion === 1 ? decryptNote(note) : migrateLegacyNote(note)
     )));
+    return results.map((result, index) => {
+      if (result.status === 'fulfilled') return result.value;
+      const note = data.notes[index];
+      if (note.encryptionVersion !== 1) {
+        return { ...note, title: note.title || '', content: note.content || '' };
+      }
+      console.error('No se pudo descifrar una nota.', result.reason);
+      return { ...note, title: 'Nota no disponible', content: '', decryptionFailed: true };
+    });
   },
 
   async create(note) {

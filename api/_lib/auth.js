@@ -69,8 +69,7 @@ export async function getAuthenticatedUser(req) {
 
   return {
     id: user._id.toString(),
-    name: user.name,
-    email: user.email,
+    username: user.username,
     theme: user.theme || 'light',
     encryptionSalt: user.encryptionSalt,
     encryptedDataKey: user.encryptedDataKey,

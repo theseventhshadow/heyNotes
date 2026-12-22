@@ -1,5 +1,7 @@
 import { getDb } from '../_lib/db.js';
 import { getAuthenticatedUser } from '../_lib/auth.js';
+import { enforceSameOrigin } from '../_lib/security.js';
+import { isValidEncryptedNote } from '../_lib/validation.js';
 import { ObjectId } from 'mongodb';
 
 function serializeNote(note) {
@@ -15,6 +17,8 @@ function serializeNote(note) {
 
 export default async function handler(req, res) {
   try {
+    if (!enforceSameOrigin(req, res)) return;
+
     const user = await getAuthenticatedUser(req);
     if (!user) return res.status(401).json({ error: 'Necesitas iniciar sesión.' });
 
@@ -35,6 +39,9 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'La nota debe enviarse cifrada.' });
       }
       if (!title) return res.status(400).json({ error: 'El título es obligatorio.' });
+      if (!isValidEncryptedNote({ title, content })) {
+        return res.status(400).json({ error: 'La nota supera el tamaño máximo permitido.' });
+      }
 
       const now = new Date();
       const note = {

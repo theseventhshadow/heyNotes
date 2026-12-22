@@ -10,6 +10,16 @@ export function HomeView() {
   return createAuthHome();
 }
 
+function createAuthenticatedHome(currentUser) {
+  return createElement(
+    'section',
+    { className: 'not-found-view' },
+    createElement('h1', {}, `Hola de nuevo, ${currentUser.username}`),
+    createElement('p', {}, 'Tus notas te están esperando.'),
+    createElement('a', { href: '/notes', className: 'button-link' }, 'Ir a mis notas'),
+  );
+}
+
 function createAuthHome() {
   let mode = 'login';
   const section = createElement('section', { className: 'welcome-view' });
@@ -20,11 +30,6 @@ function createAuthHome() {
 
   function renderForm() {
     const isLogin = mode === 'login';
-    const nameField = isLogin ? [] : [
-      createElement('label', { className: 'form-field' }, 'Tu nombre', createElement('input', {
-        name: 'name', type: 'text', autocomplete: 'name', required: 'true', placeholder: 'Ej. Ana',
-      })),
-    ];
 
     form.replaceChildren(
       createElement('p', { className: 'eyebrow' }, 'Tu escritorio personal'),
@@ -32,12 +37,13 @@ function createAuthHome() {
       createElement('p', { className: 'form-intro' }, isLogin
         ? 'Entra y vuelve a tus ideas favoritas.'
         : 'Crea un rincón para guardar todo lo que te inspira.'),
-      ...nameField,
-      createElement('label', { className: 'form-field' }, 'Correo electrónico', createElement('input', {
-        name: 'email', type: 'email', autocomplete: 'email', required: 'true', placeholder: 'tu@correo.com',
+      createElement('label', { className: 'form-field' }, 'Nombre de usuario', createElement('input', {
+        name: 'username', type: 'text', autocomplete: 'username', required: 'true',
+        minlength: '3', maxlength: '30', placeholder: 'Ej. ana.garcia',
       })),
       createElement('label', { className: 'form-field' }, 'Contraseña', createElement('input', {
-        name: 'password', type: 'password', autocomplete: isLogin ? 'current-password' : 'new-password', required: 'true', placeholder: '••••••••',
+        name: 'password', type: 'password', autocomplete: isLogin ? 'current-password' : 'new-password',
+        required: 'true', minlength: '8', placeholder: '••••••••',
       })),
       createElement('button', { type: 'submit', className: 'auth-submit' }, isLogin ? 'Entrar a mis notas' : 'Crear mi cuenta'),
       status,
@@ -83,4 +89,3 @@ function createAuthHome() {
   );
   return section;
 }
-
