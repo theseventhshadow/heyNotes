@@ -27,11 +27,11 @@ Listado de mejoras agrupadas por tipo, basado en una revisión del código actua
 
 ## 2. Funcionalidad (producto)
 
-- [ ] **Búsqueda de notas** por título y contenido (en cliente, ya que el texto está cifrado).
-- [ ] **Etiquetas, carpetas o colores** para organizar.
-- [ ] **Notas favoritas/fijadas** y orden configurable (fecha, título).
-- [ ] **Autoguardado** o aviso de cambios sin guardar al cambiar de nota o salir.
-- [ ] **Papelera / deshacer eliminación**: hoy el borrado es definitivo.
+- [x] **Búsqueda de notas** por título, contenido y etiquetas (en cliente; filtro en `NotesView`).
+- [x] **Etiquetas, carpetas o colores**: etiquetas libres (cifradas con el resto del contenido) y 6 colores de nota; se muestran en la tarjeta y se editan en el editor.
+- [x] **Notas favoritas/fijadas** y orden configurable (más recientes, título A-Z, favoritas primero).
+- [x] **Autoguardado** con debounce (1,2 s) para notas con título, aviso de cambios sin guardar y `beforeunload` si quedan cambios pendientes; guardado automático antes de cambiar de nota.
+- [x] **Papelera con restaurar**: borrado suave (`deletedAt`), vista de papelera, restaurar y eliminar definitivamente (con confirmación).
 - [ ] **Exportar / importar notas** (JSON o Markdown, cifrado) para backup.
 - [ ] **Markdown o formato básico** en el contenido (negritas, listas, checkboxes).
 - [ ] **PWA / modo offline** con caché local y sincronización.

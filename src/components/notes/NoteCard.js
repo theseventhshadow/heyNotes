@@ -8,15 +8,33 @@ function formatLastModified(note) {
 }
 
 export function NoteCard(note, { onSelect, selected = false } = {}) {
+  const color = note.color || 'default';
+  const titleRow = createElement('div', { className: 'note-card__title-row' },
+    createElement('h3', {}, note.title),
+    ...(note.favorite ? [createElement('span', { className: 'note-card__favorite', 'aria-label': 'Favorita' }, '★')] : []),
+  );
+  const children = [
+    titleRow,
+    createElement('p', {}, note.content || 'Sin contenido'),
+  ];
+
+  if (note.tags?.length) {
+    children.push(createElement(
+      'div',
+      { className: 'note-card__tags' },
+      ...note.tags.slice(0, 4).map((tag) => createElement('span', { className: 'note-tag' }, `#${tag}`)),
+    ));
+  }
+
+  children.push(createElement('small', {}, `Última modificación: ${formatLastModified(note)}`));
+
   return createElement(
     'button',
     {
       type: 'button',
-      className: `note-card${selected ? ' note-card--selected' : ''}`,
+      className: `note-card note-card--${color}${selected ? ' note-card--selected' : ''}`,
       onClick: () => onSelect?.(note),
     },
-    createElement('h3', {}, note.title),
-    createElement('p', {}, note.content || 'Sin contenido'),
-    createElement('small', {}, `Última modificación: ${formatLastModified(note)}`),
+    ...children,
   );
 }

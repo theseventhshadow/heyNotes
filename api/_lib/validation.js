@@ -1,3 +1,5 @@
+export const NOTE_COLORS = ['default', 'yellow', 'green', 'blue', 'pink', 'purple'];
+
 export const LIMITS = {
   usernameMin: 3,
   usernameMax: 30,
@@ -6,6 +8,7 @@ export const LIMITS = {
   loginPasswordMax: 200,
   noteTitleCipher: 2000,
   noteContentCipher: 600000,
+  noteTagsCipher: 2000,
 };
 
 const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,30}$/;
@@ -40,10 +43,16 @@ export function isValidEncryptionMetadata({ encryptionSalt, encryptedDataKey }) 
     && ENCRYPTED_KEY_PATTERN.test(encryptedDataKey);
 }
 
-export function isValidEncryptedNote({ title, content }) {
+export function isValidNoteColor(value) {
+  return NOTE_COLORS.includes(value);
+}
+
+export function isValidEncryptedNote({ title, content, tags = '' }) {
   return typeof title === 'string'
     && title.length > 0
     && title.length <= LIMITS.noteTitleCipher
     && typeof content === 'string'
-    && content.length <= LIMITS.noteContentCipher;
+    && content.length <= LIMITS.noteContentCipher
+    && typeof tags === 'string'
+    && tags.length <= LIMITS.noteTagsCipher;
 }

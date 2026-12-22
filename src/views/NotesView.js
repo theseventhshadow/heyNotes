@@ -4,6 +4,16 @@ import { notesService } from '../services/notesService.js';
 import { NoteCard } from '../components/notes/NoteCard.js';
 import { isUnlocked } from '../services/cryptoService.js';
 
+const AUTOSAVE_DELAY_MS = 1200;
+const NOTE_COLORS = [
+  { value: 'default', label: 'Sin color' },
+  { value: 'yellow', label: 'Amarillo' },
+  { value: 'green', label: 'Verde' },
+  { value: 'blue', label: 'Azul' },
+  { value: 'pink', label: 'Rosa' },
+  { value: 'purple', label: 'Morado' },
+];
+
 function createUnlockView() {
   const section = createElement('section', { className: 'unlock-view' });
   const form = createElement('form', { className: 'auth-form unlock-panel' });
@@ -55,11 +65,44 @@ export function NotesView() {
   if (!isUnlocked()) return createUnlockView();
 
   const section = createElement('section', { className: 'notes-workspace' });
-  const notes = [];
+  let notes = [];
+  let trash = [];
   let selectedNote = null;
+  let view = 'active';
   let loading = true;
   let busy = false;
+  let dirty = false;
+  let autosaveTimer = null;
+  let sortMode = 'recent';
+  let confirmHandler = null;
+
+  // List panel
   const noteList = createElement('div', { className: 'notes-list' });
+  const headerEyebrow = createElement('p', { className: 'eyebrow' }, 'Archivo');
+  const headerTitle = createElement('h1', {}, 'Mis notas');
+  const newButton = createElement('button', { type: 'button', className: 'new-note-button' }, '+ Nueva nota');
+  const trashToggleButton = createElement('button', { type: 'button', className: 'trash-toggle-button' }, 'Papelera');
+  const searchInput = createElement('input', {
+    className: 'notes-search-input', type: 'search', placeholder: 'Buscar notas…', 'aria-label': 'Buscar notas',
+  });
+  const sortSelect = createElement('select', { className: 'notes-sort-select', 'aria-label': 'Ordenar notas' },
+    createElement('option', { value: 'recent' }, 'Más recientes'),
+    createElement('option', { value: 'title' }, 'Título (A-Z)'),
+    createElement('option', { value: 'favorite' }, 'Favoritas primero'),
+  );
+  const listFeedback = createElement('p', {
+    className: 'note-feedback notes-list__feedback', role: 'status', 'aria-live': 'polite',
+  });
+  const controlsRow = createElement('div', { className: 'notes-list__controls' }, searchInput, sortSelect);
+  const cardsContainer = createElement('div', { className: 'notes-cards' });
+  const listHeader = createElement('div', { className: 'notes-list__header' },
+    createElement('div', {}, headerEyebrow, headerTitle),
+    createElement('div', { className: 'notes-list__actions' }, newButton, trashToggleButton),
+  );
+  noteList.append(listHeader, controlsRow, listFeedback, cardsContainer);
+
+  // Editor
+  const editorColumn = createElement('div', { className: 'note-editor-column' });
   const editor = createElement('section', { className: 'note-paper' });
   const titleInput = createElement('input', {
     className: 'note-title-input', type: 'text', placeholder: 'Título de la nota',
@@ -67,155 +110,379 @@ export function NotesView() {
   const contentInput = createElement('textarea', {
     className: 'note-content-input', placeholder: 'Escribe aquí tus ideas...', rows: '14',
   });
+  const tagsInput = createElement('input', {
+    className: 'note-tags-input', type: 'text', placeholder: 'Etiquetas separadas por coma (ej. trabajo, ideas)',
+    'aria-label': 'Etiquetas',
+  });
+  const colorSelect = createElement('select', { className: 'note-color-select', 'aria-label': 'Color de la nota' },
+    ...NOTE_COLORS.map((color) => createElement('option', { value: color.value }, color.label)),
+  );
+  const favoriteButton = createElement('button', {
+    type: 'button', className: 'note-favorite-button', 'aria-pressed': 'false',
+  }, '☆ Marcar favorito');
   const saveButton = createElement('button', { type: 'button', className: 'save-note-button' }, 'Guardar nota');
   const deleteButton = createElement('button', {
     type: 'button', className: 'delete-note-button', disabled: 'true',
-  }, 'Eliminar nota');
-  const newButton = createElement('button', { type: 'button', className: 'new-note-button' }, '+ Nueva nota');
+  }, 'Mover a papelera');
   const feedback = createElement('span', {
     className: 'note-feedback', role: 'status', 'aria-live': 'polite',
   });
-  const confirmDialog = createElement('dialog', { className: 'confirm-dialog', 'aria-label': 'Confirmar borrado' });
+  const confirmDialog = createElement('dialog', { className: 'confirm-dialog', 'aria-label': 'Confirmar acción' });
+  const confirmTitle = createElement('h2', {});
+  const confirmMessage = createElement('p', {});
   const cancelDeleteButton = createElement('button', {
     type: 'button', className: 'cancel-delete-button',
   }, 'Cancelar');
   const confirmDeleteButton = createElement('button', {
     type: 'button', className: 'confirm-delete-button',
-  }, 'Sí, eliminar');
+  }, 'Sí, continuar');
 
   function setFeedback(message) {
     feedback.textContent = message;
+    listFeedback.textContent = view === 'trash' ? message : '';
+  }
+
+  function formatDate(value) {
+    return new Date(value).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
   }
 
   function setSaving(isSaving, label) {
     busy = isSaving;
     saveButton.disabled = isSaving;
     newButton.disabled = isSaving;
+    trashToggleButton.disabled = isSaving;
     deleteButton.disabled = isSaving || !selectedNote;
-    saveButton.textContent = isSaving ? label : (selectedNote ? 'Actualizar nota' : 'Guardar nota');
+    saveButton.textContent = isSaving ? (label || 'Guardando…') : (selectedNote ? 'Actualizar nota' : 'Guardar nota');
   }
 
-  function selectNote(note) {
-    selectedNote = note;
-    titleInput.value = note.title;
-    contentInput.value = note.content;
-    saveButton.textContent = 'Actualizar nota';
-    deleteButton.disabled = false;
+  function readEditor() {
+    return {
+      title: titleInput.value.trim(),
+      content: contentInput.value.trim(),
+      tags: tagsInput.value.split(',').map((tag) => tag.trim()).filter(Boolean),
+      color: colorSelect.value,
+      favorite: favoriteButton.getAttribute('aria-pressed') === 'true',
+    };
+  }
+
+  function sameValues(note, values) {
+    return note.title === values.title
+      && (note.content || '') === values.content
+      && note.color === values.color
+      && Boolean(note.favorite) === values.favorite
+      && JSON.stringify(note.tags || []) === JSON.stringify(values.tags);
+  }
+
+  function fillEditor(note) {
+    titleInput.value = note ? note.title : '';
+    contentInput.value = note ? note.content : '';
+    tagsInput.value = note ? (note.tags || []).join(', ') : '';
+    colorSelect.value = note ? (note.color || 'default') : 'default';
+    favoriteButton.setAttribute('aria-pressed', String(Boolean(note?.favorite)));
+    favoriteButton.textContent = note?.favorite ? '★ Favorito' : '☆ Marcar favorito';
+    saveButton.textContent = note ? 'Actualizar nota' : 'Guardar nota';
+    deleteButton.disabled = !note || busy;
+    dirty = false;
+  }
+
+  function markDirty() {
+    if (view !== 'active') return;
+    dirty = true;
+    setFeedback('Cambios sin guardar');
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(() => {
+      autosaveTimer = null;
+      if (dirty && !busy && view === 'active') saveNote({ auto: true });
+    }, AUTOSAVE_DELAY_MS);
+  }
+
+  async function saveNote({ auto = false } = {}) {
+    if (busy || view !== 'active') return false;
+    clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+
+    const values = readEditor();
+    if (!values.title) {
+      if (!auto) {
+        setFeedback('Escribe un título para guardar la nota.');
+        titleInput.focus();
+      }
+      return false;
+    }
+    if (selectedNote && sameValues(selectedNote, values)) {
+      dirty = false;
+      if (!auto) setFeedback('No hay cambios para guardar.');
+      return true;
+    }
+
+    setSaving(true, 'Guardando…');
+    const wasNew = !selectedNote;
+    try {
+      if (selectedNote) {
+        const updated = await notesService.update(selectedNote.id, values);
+        selectedNote = { ...selectedNote, ...values, updatedAt: updated.updatedAt };
+        const noteIndex = notes.findIndex((note) => note.id === selectedNote.id);
+        if (noteIndex !== -1) notes[noteIndex] = selectedNote;
+      } else {
+        const created = await notesService.create(values);
+        notes.unshift(created);
+        selectedNote = created;
+      }
+      dirty = false;
+      setFeedback(auto ? 'Guardado automáticamente.' : (wasNew ? 'Nota guardada.' : 'Nota actualizada.'));
+      return true;
+    } catch (error) {
+      setFeedback(error?.message || 'No se pudo guardar la nota.');
+      return false;
+    } finally {
+      setSaving(false);
+      renderList();
+    }
+  }
+
+  async function flushBeforeSwitch() {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = null;
+    if (!dirty) return true;
+    if (!readEditor().title) return true;
+    return saveNote({ auto: true });
+  }
+
+  async function selectNote(note) {
+    if (busy || view !== 'active') return;
+    if (!(await flushBeforeSwitch())) return;
+    selectedNote = notes.find((item) => item.id === note.id) || note;
+    fillEditor(selectedNote);
     setFeedback('');
     renderList();
   }
 
-  function startNewNote({ keepFeedback = false } = {}) {
+  async function startNewNote({ keepFeedback = false } = {}) {
+    if (busy) return;
+    if (!(await flushBeforeSwitch())) return;
     selectedNote = null;
-    titleInput.value = '';
-    contentInput.value = '';
-    saveButton.textContent = 'Guardar nota';
-    deleteButton.disabled = true;
+    fillEditor(null);
     if (!keepFeedback) setFeedback('');
     renderList();
     titleInput.focus();
   }
 
-  function renderList() {
-    noteList.replaceChildren(
-      createElement('div', { className: 'notes-list__header' },
-        createElement('div', {},
-          createElement('p', { className: 'eyebrow' }, 'Archivo'),
-          createElement('h1', {}, 'Mis notas'),
-        ),
-        newButton,
+  function visibleActiveNotes() {
+    const query = searchInput.value.trim().toLowerCase();
+    const list = notes.filter((note) => {
+      if (!query) return true;
+      return note.title.toLowerCase().includes(query)
+        || (note.content || '').toLowerCase().includes(query)
+        || (note.tags || []).some((tag) => tag.toLowerCase().includes(query));
+    });
+
+    if (sortMode === 'title') {
+      list.sort((a, b) => a.title.localeCompare(b.title, 'es', { sensitivity: 'base' }));
+    } else if (sortMode === 'favorite') {
+      list.sort((a, b) => (Number(Boolean(b.favorite)) - Number(Boolean(a.favorite)))
+        || (new Date(b.updatedAt) - new Date(a.updatedAt)));
+    } else {
+      list.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+    }
+    return list;
+  }
+
+  function visibleTrashNotes() {
+    const query = searchInput.value.trim().toLowerCase();
+    return trash.filter((note) => {
+      if (!query) return true;
+      return note.title.toLowerCase().includes(query)
+        || (note.content || '').toLowerCase().includes(query)
+        || (note.tags || []).some((tag) => tag.toLowerCase().includes(query));
+    });
+  }
+
+  function renderTrashCard(note) {
+    const card = createElement('div', { className: `note-card note-card--${note.color || 'default'} note-card--trash` },
+      createElement('div', { className: 'note-card__title-row' },
+        createElement('h3', {}, note.title),
+        ...(note.favorite ? [createElement('span', { className: 'note-card__favorite', 'aria-label': 'Favorita' }, '★')] : []),
       ),
+      createElement('p', {}, note.content || 'Sin contenido'),
+      createElement('small', {}, `Eliminada: ${formatDate(note.deletedAt)}`),
     );
+    if (note.tags?.length) {
+      card.append(createElement(
+        'div',
+        { className: 'note-card__tags' },
+        ...note.tags.slice(0, 4).map((tag) => createElement('span', { className: 'note-tag' }, `#${tag}`)),
+      ));
+    }
+
+    const restoreButton = createElement('button', { type: 'button', className: 'trash-restore-button' }, 'Restaurar');
+    const purgeButton = createElement('button', { type: 'button', className: 'trash-purge-button' }, 'Eliminar definitivamente');
+    restoreButton.addEventListener('click', async () => {
+      restoreButton.disabled = true;
+      restoreButton.textContent = 'Restaurando…';
+      try {
+        const restored = await notesService.restore(note.id);
+        trash = trash.filter((item) => item.id !== note.id);
+        notes.unshift(restored);
+        setFeedback('Nota restaurada.');
+      } catch (error) {
+        setFeedback(error?.message || 'No se pudo restaurar la nota.');
+      }
+      renderList();
+    });
+    purgeButton.addEventListener('click', () => {
+      confirmTitle.textContent = '¿Eliminar definitivamente?';
+      confirmMessage.textContent = 'Esta acción no se puede deshacer.';
+      confirmDeleteButton.textContent = 'Sí, eliminar';
+      confirmHandler = async () => {
+        confirmDeleteButton.disabled = true;
+        try {
+          await notesService.purge(note.id);
+          trash = trash.filter((item) => item.id !== note.id);
+          setFeedback('Nota eliminada definitivamente.');
+        } catch (error) {
+          setFeedback(error?.message || 'No se pudo eliminar la nota.');
+        } finally {
+          confirmDeleteButton.disabled = false;
+          confirmDialog.close();
+          renderList();
+        }
+      };
+      confirmDialog.showModal();
+    });
+
+    card.append(createElement('div', { className: 'trash-card-actions' }, restoreButton, purgeButton));
+    return card;
+  }
+
+  function renderList() {
+    const isTrash = view === 'trash';
+    headerTitle.textContent = isTrash ? 'Papelera' : 'Mis notas';
+    headerEyebrow.textContent = isTrash ? 'Elementos eliminados' : 'Archivo';
+    trashToggleButton.textContent = isTrash ? 'Volver a notas' : 'Papelera';
+    newButton.hidden = isTrash;
+    sortSelect.hidden = isTrash;
+    listFeedback.hidden = !isTrash;
+    editorColumn.classList.toggle('is-hidden', isTrash);
+
+    cardsContainer.replaceChildren();
 
     if (loading) {
-      noteList.append(createElement('p', { className: 'empty-notes' }, 'Cargando notas…'));
+      cardsContainer.append(createElement('p', { className: 'empty-notes' }, isTrash ? 'Cargando papelera…' : 'Cargando notas…'));
       return;
     }
 
-    if (notes.length === 0) {
-      noteList.append(createElement('p', { className: 'empty-notes' }, 'Tus notas aparecerán aquí.'));
+    if (isTrash) {
+      const visibleTrash = visibleTrashNotes();
+      if (visibleTrash.length === 0) {
+        cardsContainer.append(createElement('p', { className: 'empty-notes' },
+          searchInput.value.trim() ? 'No hay notas eliminadas que coincidan con la búsqueda.' : 'La papelera está vacía.'));
+        return;
+      }
+      visibleTrash.forEach((note) => cardsContainer.append(renderTrashCard(note)));
       return;
     }
 
-    notes.forEach((note) => noteList.append(
+    const visible = visibleActiveNotes();
+    if (visible.length === 0) {
+      cardsContainer.append(createElement('p', { className: 'empty-notes' },
+        searchInput.value.trim() ? 'No hay notas que coincidan con la búsqueda.' : 'Tus notas aparecerán aquí.'));
+      return;
+    }
+    visible.forEach((note) => cardsContainer.append(
       NoteCard(note, { onSelect: selectNote, selected: selectedNote?.id === note.id }),
     ));
   }
 
-  newButton.addEventListener('click', () => {
-    if (busy) return;
-    startNewNote();
+  // List events
+  newButton.addEventListener('click', () => startNewNote());
+  searchInput.addEventListener('input', () => renderList());
+  sortSelect.addEventListener('change', () => {
+    sortMode = sortSelect.value;
+    renderList();
   });
-
-  saveButton.addEventListener('click', async () => {
+  trashToggleButton.addEventListener('click', async () => {
     if (busy) return;
-    const title = titleInput.value.trim();
-    const content = contentInput.value.trim();
-    if (!title) {
-      setFeedback('Escribe un título para guardar la nota.');
-      titleInput.focus();
-      return;
-    }
-
-    if (selectedNote && selectedNote.title === title && (selectedNote.content || '') === content) {
-      setFeedback('No hay cambios para guardar.');
-      return;
-    }
-
-    setSaving(true, 'Guardando…');
-    try {
-      if (selectedNote) {
-        const updatedAt = new Date().toISOString();
-        await notesService.update(selectedNote.id, { title, content, updatedAt });
-        selectedNote = { ...selectedNote, title, content, updatedAt };
-        const noteIndex = notes.findIndex((note) => note.id === selectedNote.id);
-        if (noteIndex !== -1) notes[noteIndex] = selectedNote;
-        setFeedback('Nota actualizada.');
-      } else {
-        const note = await notesService.create({ title, content });
-        notes.unshift(note);
-        selectedNote = note;
-        setFeedback('Nota guardada.');
+    if (view === 'active') {
+      if (!(await flushBeforeSwitch())) return;
+      view = 'trash';
+      selectedNote = null;
+      fillEditor(null);
+      loading = true;
+      setFeedback('');
+      renderList();
+      try {
+        trash = await notesService.getTrash();
+      } catch (error) {
+        trash = [];
+        setFeedback(error?.message || 'No se pudo cargar la papelera.');
+      } finally {
+        loading = false;
+        renderList();
       }
-    } catch (error) {
-      setFeedback(error?.message || 'No se pudo guardar la nota.');
-    } finally {
-      setSaving(false);
+    } else {
+      view = 'active';
+      setFeedback('');
       renderList();
     }
   });
 
-  deleteButton.addEventListener('click', () => {
-    if (selectedNote && !busy) {
-      confirmDialog.showModal();
-    }
+  // Editor events
+  [titleInput, contentInput, tagsInput].forEach((input) => input.addEventListener('input', markDirty));
+  colorSelect.addEventListener('change', markDirty);
+  favoriteButton.addEventListener('click', () => {
+    const next = favoriteButton.getAttribute('aria-pressed') !== 'true';
+    favoriteButton.setAttribute('aria-pressed', String(next));
+    favoriteButton.textContent = next ? '★ Favorito' : '☆ Marcar favorito';
+    markDirty();
   });
-
+  saveButton.addEventListener('click', () => saveNote());
+  deleteButton.addEventListener('click', () => {
+    if (!selectedNote || busy) return;
+    confirmTitle.textContent = '¿Mover a la papelera?';
+    confirmMessage.textContent = 'Podrás restaurarla más tarde desde la papelera.';
+    confirmDeleteButton.textContent = 'Sí, mover a papelera';
+    confirmHandler = async () => {
+      if (!selectedNote || busy) return;
+      confirmDeleteButton.disabled = true;
+      try {
+        await notesService.delete(selectedNote.id);
+        const noteIndex = notes.findIndex((note) => note.id === selectedNote.id);
+        if (noteIndex !== -1) notes.splice(noteIndex, 1);
+        selectedNote = null;
+        fillEditor(null);
+        setFeedback('Nota movida a la papelera.');
+      } catch (error) {
+        setFeedback(error?.message || 'No se pudo mover la nota a la papelera.');
+      } finally {
+        confirmDeleteButton.disabled = false;
+        confirmDialog.close();
+        renderList();
+      }
+    };
+    confirmDialog.showModal();
+  });
   cancelDeleteButton.addEventListener('click', () => confirmDialog.close());
   confirmDeleteButton.addEventListener('click', async () => {
-    if (!selectedNote || busy) return;
-
-    confirmDeleteButton.disabled = true;
-    try {
-      await notesService.delete(selectedNote.id);
-      const noteIndex = notes.findIndex((note) => note.id === selectedNote.id);
-      if (noteIndex !== -1) notes.splice(noteIndex, 1);
-      confirmDialog.close();
-      startNewNote({ keepFeedback: true });
-      setFeedback('Nota eliminada.');
-    } catch (error) {
-      confirmDialog.close();
-      setFeedback(error?.message || 'No se pudo eliminar la nota.');
-    } finally {
-      confirmDeleteButton.disabled = false;
-    }
+    if (confirmHandler) await confirmHandler();
   });
 
+  function handleBeforeUnload(event) {
+    if (!document.body.contains(section)) {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      return;
+    }
+    if (!dirty) return;
+    event.preventDefault();
+    event.returnValue = '';
+  }
+  window.addEventListener('beforeunload', handleBeforeUnload);
+
+  // Initial load
   (async () => {
     try {
-      const savedNotes = await notesService.getAll();
-      notes.push(...savedNotes);
+      notes = await notesService.getAll();
     } catch (error) {
+      notes = [];
       setFeedback(error?.message || 'No se pudieron cargar las notas.');
     } finally {
       loading = false;
@@ -223,10 +490,14 @@ export function NotesView() {
     }
   })();
 
-  const editorColumn = createElement('div', { className: 'note-editor-column' });
   const editorToolbar = createElement('div', { className: 'note-editor-toolbar' },
     createElement('span', {}, 'Acciones de la nota'),
     createElement('div', { className: 'paper-actions' }, saveButton, deleteButton),
+  );
+  const metaRow = createElement('div', { className: 'note-meta' },
+    favoriteButton,
+    colorSelect,
+    tagsInput,
   );
 
   editor.append(
@@ -234,13 +505,14 @@ export function NotesView() {
       createElement('span', {}, 'heyNotes / cuaderno'),
       feedback,
     ),
+    metaRow,
     titleInput,
     contentInput,
   );
   confirmDialog.append(
-    createElement('p', { className: 'eyebrow' }, 'Borrar nota'),
-    createElement('h2', {}, '¿Eliminar esta nota?'),
-    createElement('p', {}, 'Esta acción no se puede deshacer.'),
+    createElement('p', { className: 'eyebrow' }, 'Confirmar'),
+    confirmTitle,
+    confirmMessage,
     createElement('div', { className: 'dialog-actions' }, cancelDeleteButton, confirmDeleteButton),
   );
   editorColumn.append(editorToolbar, editor);
