@@ -1,8 +1,62 @@
 const PBKDF2_ITERATIONS = 310000;
 const SALT_LENGTH = 16;
 const IV_LENGTH = 12;
+const SESSION_STORAGE_KEY = 'heynotes:data-key';
+const KEY_TTL_MS = 30 * 60 * 1000;
 
 let dataKey = null;
+let keyOwnerId = null;
+let persistedRawKey = null;
+
+function writePersistedKey(expiresAt) {
+  if (!keyOwnerId || !persistedRawKey) return;
+  try {
+    sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+      userId: keyOwnerId,
+      key: persistedRawKey,
+      expiresAt,
+    }));
+  } catch {
+    // sessionStorage no disponible: la clave queda solo en memoria.
+  }
+}
+
+function touchKey() {
+  if (!dataKey || !keyOwnerId || !persistedRawKey) return;
+  writePersistedKey(Date.now() + KEY_TTL_MS);
+}
+
+export async function rememberKey(userId) {
+  if (!dataKey) return;
+  keyOwnerId = userId;
+  const raw = await crypto.subtle.exportKey('raw', dataKey);
+  persistedRawKey = toBase64Url(new Uint8Array(raw));
+  writePersistedKey(Date.now() + KEY_TTL_MS);
+}
+
+export async function restoreKey(userId) {
+  try {
+    const stored = sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!stored) return false;
+    const parsed = JSON.parse(stored);
+    if (parsed.userId !== userId || !parsed.key || typeof parsed.expiresAt !== 'number' || parsed.expiresAt <= Date.now()) {
+      sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      return false;
+    }
+    dataKey = await crypto.subtle.importKey(
+      'raw',
+      fromBase64Url(parsed.key),
+      { name: 'AES-GCM' },
+      true,
+      ['encrypt', 'decrypt'],
+    );
+    keyOwnerId = userId;
+    persistedRawKey = parsed.key;
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function toBase64Url(bytes) {
   let binary = '';
@@ -112,6 +166,13 @@ export function isUnlocked() {
 
 export function clearEncryptionKey() {
   dataKey = null;
+  keyOwnerId = null;
+  persistedRawKey = null;
+  try {
+    sessionStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // sessionStorage no disponible.
+  }
 }
 
 export async function encryptText(value) {
@@ -122,6 +183,7 @@ export async function encryptText(value) {
     dataKey,
     encodeText(value),
   );
+  touchKey();
   return `${toBase64Url(iv)}.${toBase64Url(new Uint8Array(ciphertext))}`;
 }
 
@@ -135,5 +197,6 @@ export async function decryptText(value) {
     dataKey,
     fromBase64Url(encodedCiphertext),
   );
+  touchKey();
   return decodeText(plaintext);
 }

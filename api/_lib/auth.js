@@ -4,6 +4,7 @@ import { getDb } from './db.js';
 
 const SESSION_COOKIE = 'heynotes_session';
 const SESSION_DAYS = 7;
+const MAX_SESSIONS_PER_USER = 10;
 
 function hashToken(token) {
   return createHash('sha256').update(token).digest('hex');
@@ -39,13 +40,56 @@ export async function createSession(res, userId) {
   const token = randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
 
-  await db.collection('sessions').insertOne({
+  const sessions = db.collection('sessions');
+  const userIdObject = new ObjectId(userId);
+  await sessions.insertOne({
     tokenHash: hashToken(token),
-    userId: new ObjectId(userId),
+    userId: userIdObject,
     createdAt: new Date(),
     expiresAt,
   });
+
+  const stale = await sessions
+    .find({ userId: userIdObject })
+    .sort({ createdAt: -1 })
+    .skip(MAX_SESSIONS_PER_USER)
+    .project({ _id: 1 })
+    .toArray();
+  if (stale.length) {
+    await sessions.deleteMany({ _id: { $in: stale.map((session) => session._id) } });
+  }
+
   setSessionCookie(res, token);
+}
+
+export function getSessionToken(req) {
+  return parseCookies(req.headers.cookie)[SESSION_COOKIE] || null;
+}
+
+export async function listUserSessions(req, userId) {
+  const db = await getDb();
+  const currentHash = hashToken(getSessionToken(req) || '');
+  const sessions = await db.collection('sessions')
+    .find({ userId: new ObjectId(userId), expiresAt: { $gt: new Date() } })
+    .sort({ createdAt: -1 })
+    .toArray();
+
+  return sessions.map((session) => ({
+    id: session._id.toString(),
+    createdAt: session.createdAt,
+    expiresAt: session.expiresAt,
+    current: session.tokenHash === currentHash,
+  }));
+}
+
+export async function invalidateOtherSessions(req, userId) {
+  const db = await getDb();
+  const currentHash = hashToken(getSessionToken(req) || '');
+  const result = await db.collection('sessions').deleteMany({
+    userId: new ObjectId(userId),
+    tokenHash: { $ne: currentHash },
+  });
+  return result.deletedCount;
 }
 
 export async function invalidateUserSessions(userId) {

@@ -17,11 +17,11 @@ Listado de mejoras agrupadas por tipo, basado en una revisión del código actua
 - [x] **Protección CSRF / verificación de `Origin`** (`api/_lib/security.js`): aplicada a todos los endpoints mutantes, además de `SameSite=Lax`.
 - [x] **Cabeceras de seguridad en `vercel.json`**: CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS.
 - [ ] **Recuperación de contraseña**: hoy no existe. Con cifrado E2E debe diseñarse con cuidado; pendiente de definir el mecanismo elegido (el email fue eliminado del modelo de cuenta).
-- [ ] **Límite de sesiones activas por usuario** y opción "cerrar sesión en todos los dispositivos".
+- [x] **Límite de sesiones activas por usuario** (máx. 10, se eliminan las más antiguas al iniciar sesión) y opción "Cerrar sesión en otros dispositivos" en el perfil (`api/auth/sessions.js` con GET/DELETE y panel de sesiones en `ProfileView`).
 - [x] **Corregir `unlockEncryption` con usuarios legacy sin metadata** (`src/services/authService.js`): ahora `encryption-init` exige y verifica la contraseña actual en el servidor; si falla, se limpia la clave en memoria.
-- [ ] **Definir política de clave en memoria**: hoy `dataKey` vive solo en memoria y se pide la contraseña en cada recarga. Documentarlo o, alternativamente, guardar la clave en `sessionStorage` con expiración.
+- [x] **Definir política de clave en memoria**: la clave se guarda en `sessionStorage` vinculada al `userId`, con caducidad de 30 min renovada en cada cifrado/descifrado; se borra al cerrar sesión o al expirar. Si `sessionStorage` no está disponible, queda solo en memoria.
 - [x] **Migración de notas legacy tolerante a fallos parciales** (`src/services/notesService.js`): usa `Promise.allSettled`; si falla la migración de una nota legacy, se muestra su contenido original sin abortar el resto.
-- [ ] **Enumeración de usuarios en registro**: `register` devuelve 409 "Ese nombre de usuario ya está en uso". Evaluar si se desea suavizar.
+- [x] **Enumeración de usuarios en registro** (mitigación parcial): el mensaje 409 ahora es neutral ("No se pudo crear la cuenta con esos datos. Prueba con otro nombre de usuario."), aunque el código de estado sigue delatando duplicados.
 
 ---
 

@@ -24,7 +24,15 @@ export function ProfileView() {
   const passwordForm = createElement('form', { className: 'profile-form' });
   const passwordStatus = createElement('p', { className: 'profile-status', role: 'status' });
   const themeForm = createElement('form', { className: 'profile-form' });
-  const themeStatus = createElement('p', { className: 'profile-status', role: 'status' });
+  const themeStatus = createElement('p', { className: 'profile-status', role: 'status', 'aria-live': 'polite' });
+  const sessionsPanel = createElement('div', { className: 'profile-panel card profile-panel--wide' });
+  const sessionsInfo = createElement('p', { className: 'profile-form__intro' }, 'Comprobando sesiones activas…');
+  const sessionsStatus = createElement('p', { className: 'profile-status', role: 'status', 'aria-live': 'polite' });
+  const revokeButton = createElement(
+    'button',
+    { type: 'button', className: 'profile-form__submit', disabled: 'true' },
+    'Cerrar sesión en otros dispositivos',
+  );
 
   detailsForm.append(
     createElement('p', { className: 'eyebrow' }, 'Datos de acceso'),
@@ -71,6 +79,46 @@ export function ProfileView() {
     createElement('button', { type: 'submit', className: 'profile-form__submit' }, 'Guardar apariencia'),
     themeStatus,
   );
+
+  sessionsPanel.append(
+    createElement('p', { className: 'eyebrow' }, 'Sesiones'),
+    createElement('h2', {}, 'Dispositivos conectados'),
+    sessionsInfo,
+    revokeButton,
+    sessionsStatus,
+  );
+
+  async function refreshSessions() {
+    try {
+      const sessions = await authService.getSessions();
+      const others = Math.max(0, sessions.length - 1);
+      sessionsInfo.textContent = others === 0
+        ? 'Solo tienes esta sesión activa.'
+        : `Tienes ${sessions.length} sesiones activas (${others} en otros dispositivos).`;
+      revokeButton.disabled = others === 0;
+    } catch (error) {
+      sessionsInfo.textContent = error.message || 'No se pudieron cargar las sesiones.';
+    }
+  }
+
+  revokeButton.addEventListener('click', async () => {
+    sessionsStatus.textContent = '';
+    revokeButton.disabled = true;
+    revokeButton.textContent = 'Cerrando sesiones…';
+    try {
+      const revoked = await authService.revokeOtherSessions();
+      sessionsStatus.className = 'profile-status profile-status--success';
+      sessionsStatus.textContent = revoked > 0
+        ? `Se cerraron ${revoked} sesiones en otros dispositivos.`
+        : 'No había otras sesiones activas.';
+    } catch (error) {
+      sessionsStatus.className = 'profile-status';
+      sessionsStatus.textContent = error.message;
+    } finally {
+      revokeButton.textContent = 'Cerrar sesión en otros dispositivos';
+      await refreshSessions();
+    }
+  });
 
   detailsForm.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -135,7 +183,9 @@ export function ProfileView() {
       createElement('div', { className: 'profile-panel card' }, detailsForm),
       createElement('div', { className: 'profile-panel card' }, passwordForm),
       createElement('div', { className: 'profile-panel card profile-panel--wide' }, themeForm),
+      sessionsPanel,
     ),
   );
+  refreshSessions();
   return section;
 }

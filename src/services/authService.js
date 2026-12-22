@@ -22,6 +22,7 @@ export const authService = {
     try {
       const data = await request('/api/auth/me');
       currentUser = data.user;
+      await cryptoService.restoreKey(currentUser.id);
     } catch {
       currentUser = null;
     }
@@ -35,6 +36,7 @@ export const authService = {
       body: JSON.stringify({ ...credentials, ...encryptionMetadata }),
     });
     currentUser = data.user;
+    await cryptoService.rememberKey(currentUser.id);
     return currentUser;
   },
 
@@ -90,9 +92,20 @@ export const authService = {
     return currentUser;
   },
 
+  async getSessions() {
+    const data = await request('/api/auth/sessions');
+    return data.sessions;
+  },
+
+  async revokeOtherSessions() {
+    const data = await request('/api/auth/sessions', { method: 'DELETE' });
+    return data.revoked;
+  },
+
   async unlockEncryption(password) {
     if (currentUser?.encryptedDataKey) {
       await cryptoService.unlockEncryption(password, currentUser);
+      await cryptoService.rememberKey(currentUser.id);
       return currentUser;
     }
 
@@ -117,6 +130,7 @@ export const authService = {
       cryptoService.clearEncryptionKey();
       await cryptoService.unlockEncryption(password, currentUser);
     }
+    await cryptoService.rememberKey(currentUser.id);
     return currentUser;
   },
 };

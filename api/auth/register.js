@@ -58,7 +58,9 @@ export default async function handler(req, res) {
       },
     });
   } catch (error) {
-    if (error.code === 11000) return res.status(409).json({ error: 'Ese nombre de usuario ya está en uso.' });
+    if (error.code === 11000) {
+      return res.status(409).json({ error: 'No se pudo crear la cuenta con esos datos. Prueba con otro nombre de usuario.' });
+    }
     console.error(error);
     return res.status(500).json({ error: 'No se pudo crear la cuenta.' });
   }
