@@ -25,6 +25,20 @@
   --note-card-color: #302117;
   --note-card-muted: #664f3a;
   --note-card-background: rgb(255 248 233 / 0.65);
+  --body-glow: rgb(255 248 233 / 0.5);
+  --body-stripe: rgb(111 63 38 / 0.04);
+  --shadow-offset: rgb(111 63 38 / 0.16);
+  --shadow-offset-soft: rgb(111 63 38 / 0.12);
+  --shadow-offset-strong: rgb(111 63 38 / 0.2);
+  --dialog-backdrop: rgb(48 33 23 / 0.48);
+  --note-yellow: #d9a53a;
+  --note-green: #5f9b6a;
+  --note-blue: #4f87b8;
+  --note-pink: #c96f8e;
+  --note-purple: #8a6bb8;
+  --status-saved: #2f6b3f;
+  --status-dirty: #8a5a00;
+  --status-error: #9f3d2e;
 
   /* Spacing */
   --spacing-xs: 0.25rem;
@@ -74,4 +88,13 @@
   --note-card-color: #ffefd7;
   --note-card-muted: #e0bd95;
   --note-card-background: #3b2b20;
+  --body-glow: rgb(212 154 99 / 0.06);
+  --body-stripe: rgb(224 180 125 / 0.035);
+  --shadow-offset: rgb(0 0 0 / 0.42);
+  --shadow-offset-soft: rgb(0 0 0 / 0.34);
+  --shadow-offset-strong: rgb(0 0 0 / 0.5);
+  --dialog-backdrop: rgb(0 0 0 / 0.65);
+  --status-saved: #7cc98e;
+  --status-dirty: #e6b85c;
+  --status-error: #e47f6e;
 }

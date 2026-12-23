@@ -77,6 +77,23 @@ export function toggleMarkdownCheckbox(text, lineIndex, checked) {
   return lines.join('\n');
 }
 
+export function stripMarkdown(text) {
+  return String(text || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/^\s*[-*]\s+\[[xX]\]\s*/gm, '☑ ')
+    .replace(/^\s*[-*]\s+\[ \]\s*/gm, '☐ ')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/^\s*[-*]\s+/gm, '')
+    .replace(/^\s*\d+\.\s+/gm, '')
+    .replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, '$1')
+    .replace(/(\*\*|__|~~|`)([^`\n]+?)\1/g, '$2')
+    .replace(/(\*\*|__|~~|\*|_|`)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function renderMarkdown(text, { onToggleCheckbox } = {}) {
   const container = createElement('div', { className: 'note-preview-content' });
   const lines = String(text || '')

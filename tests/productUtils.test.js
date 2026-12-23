@@ -5,7 +5,7 @@ import {
   serializeNotesJson,
   serializeNotesMarkdown,
 } from '../src/utils/backup.js';
-import { toggleMarkdownCheckbox } from '../src/utils/markdown.js';
+import { stripMarkdown, toggleMarkdownCheckbox } from '../src/utils/markdown.js';
 import { resolveTheme } from '../src/utils/theme.js';
 
 test('serializeNotesJson y parseImportJson hacen roundtrip válido', () => {
@@ -63,6 +63,16 @@ test('toggleMarkdownCheckbox alterna la casilla indicada sin alterar otras líne
     '- [ ] Primera\n- [ ] Segunda\nTexto normal',
   );
   assert.equal(toggleMarkdownCheckbox(source, 99, true), source);
+});
+
+test('stripMarkdown limpia la sintaxis básica para extractos', () => {
+  const source =
+    '# Título\nTexto **en negrita** y *cursiva*\n- [ ] Pendiente\n- [x] Hecho\n[Sitio](https://example.com)';
+  assert.equal(
+    stripMarkdown(source),
+    'Título Texto en negrita y cursiva ☐ Pendiente ☑ Hecho Sitio',
+  );
+  assert.equal(stripMarkdown(''), '');
 });
 
 test('resolveTheme respeta light, dark y system con matchMedia', (t) => {
